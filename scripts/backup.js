@@ -167,7 +167,7 @@ function kopiaDziennika(moduly, data) {
   i przy retencji po mtime kasowaloby zle pliki (albo nie kasowalo wcale).
 */
 // Wzorzec daty w nazwie pliku kopii, wspolny dla wszystkich rodzajow.
-const DATA = '\d{4}-\d{2}-\d{2}';
+const DATA = '\\d{4}-\\d{2}-\\d{2}';
 
 /*
   MIGAWKA CALEJ BAZY - to jest wlasciwa droga ODTWARZANIA.
