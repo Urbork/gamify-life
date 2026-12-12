@@ -21,6 +21,10 @@ const motyw = (() => {
   const KLUCZ = 'gamify-life:motyw';
   const WYBORY = ['system', 'jasny', 'ciemny'];
 
+  /* Nazwy motywow w interfejsie. Wartosci 'jasny'/'ciemny' zostaja w kodzie,
+     localStorage i atrybucie data-motyw - tlumaczymy tylko to, co widac. */
+  const NAZWY_MOTYWOW = { jasny: 'light', ciemny: 'dark' };
+
   const OPISY = {
     system: { ikona: '🖥️', etykieta: 'Theme: system' },
     jasny: { ikona: '☀️', etykieta: 'Theme: light' },
@@ -98,7 +102,7 @@ const motyw = (() => {
       // monitora nic nie mowi o tym, co widac na ekranie.
       btn.title =
         wybor === 'system'
-          ? `${opis.etykieta} (now ${rozstrzygnij('system', systemChceCiemny())}) — click to change`
+          ? `${opis.etykieta} (now ${NAZWY_MOTYWOW[rozstrzygnij('system', systemChceCiemny())]}) — click to change`
           : `${opis.etykieta} — click to change`;
       btn.setAttribute('aria-label', btn.title);
       btn.dataset.wybor = wybor;

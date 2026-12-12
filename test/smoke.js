@@ -1790,6 +1790,152 @@ async function testujKontrastyPalety() {
   );
 }
 
+/*
+  UKLAD NA TELEFONIE: listy, ktore istnieja w kilku miejscach naraz.
+
+  Kazda strona to osobny plik HTML bez wspolnego szablonu, wiec menu i blok <head>
+  sa skopiowane piec razy. Na telefonie menu jest dolnym paskiem - gdyby jedna
+  strona miala inna kolejnosc albo brakowalo w niej pozycji, pasek "skakalby"
+  przy przechodzeniu miedzy stronami. Dlatego porownujemy KOLEJNOSC (cale listy),
+  a nie sama liczbe pozycji: zamiana dwoch linkow miejscami zachowuje liczbe.
+*/
+async function testujUkladTelefonu() {
+  sekcja('UKLAD NA TELEFONIE: MENU, NAGLOWEK HTML, IKONY');
+
+  const katalog = path.join(KATALOG_PROJEKTU, 'public');
+  const strony = fs.readdirSync(katalog).filter((p) => p.endsWith('.html')).sort();
+  const czytaj = (plik) => fs.readFileSync(path.join(katalog, plik), 'utf8');
+  const bezKomentarzy = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
+
+  /** Pozycje menu w kolejnosci: adres, ikona, podpis. aria-current osobno. */
+  function menu(html) {
+    const i = html.indexOf('<nav class="nawigacja"');
+    if (i < 0) return null;
+    const blok = html.slice(i, html.indexOf('</nav>', i));
+    return [...blok.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({
+      adres: m[1],
+      biezaca: /aria-current="page"/.test(m[2]),
+      ikona: (/<span class="ikona-nawigacji" aria-hidden="true">([^<]+)<\/span>/.exec(m[3]) || [])[1] || null,
+      podpis: m[3].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+    }));
+  }
+
+  const wzor = menu(czytaj('index.html'));
+  sprawdz('index.html ma menu', Array.isArray(wzor) && wzor.length > 0);
+  const opisMenu = (m) => (m || []).map((p) => `${p.adres}|${p.ikona}|${p.podpis}`);
+
+  sprawdzListe(
+    'menu prowadzi do kazdej strony aplikacji i tylko do nich',
+    [...wzor.map((p) => p.adres.replace(/^\//, ''))].sort(),
+    strony
+  );
+  sprawdz('kazda pozycja menu ma ikone w osobnym elemencie', wzor.every((p) => p.ikona), JSON.stringify(wzor));
+
+  for (const plik of strony) {
+    const m = menu(czytaj(plik));
+    sprawdzListe(`${plik}: menu w tej samej kolejnosci, z tymi samymi ikonami i podpisami`, opisMenu(m), opisMenu(wzor));
+    sprawdzListe(
+      `${plik}: dokladnie jedna pozycja oznaczona jako biezaca - ta strona`,
+      (m || []).filter((p) => p.biezaca).map((p) => p.adres),
+      ['/' + plik]
+    );
+  }
+
+  /*
+    Blok <head> od charset do <title>: viewport (z viewport-fit=cover, od ktorego
+    zalezy odstep dolnego paska), kolory paska przegladarki, manifest i ikony.
+    Strona z innym blokiem dodana do ekranu glownego mialaby inna ikone
+    albo pasek pod strefa gestow.
+  */
+  function glowa(html) {
+    const czysty = bezKomentarzy(html);
+    const i = czysty.indexOf('<meta charset');
+    const j = czysty.indexOf('<title>');
+    if (i < 0 || j < 0) return null;
+    return czysty
+      .slice(i, j)
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+  }
+
+  const wzorGlowy = glowa(czytaj('index.html'));
+  sprawdz(
+    'naglowek HTML ma viewport-fit=cover, manifest i ikone dla iPhone\'a',
+    Boolean(wzorGlowy) &&
+      wzorGlowy.some((l) => l.includes('viewport-fit=cover')) &&
+      wzorGlowy.some((l) => l.includes('rel="manifest"')) &&
+      wzorGlowy.some((l) => l.includes('rel="apple-touch-icon"')),
+    JSON.stringify(wzorGlowy)
+  );
+  for (const plik of strony) {
+    sprawdzListe(`${plik}: blok <head> identyczny jak w index.html`, glowa(czytaj(plik)), wzorGlowy);
+  }
+
+  // Kazdy plik, na ktory wskazuje naglowek albo manifest, musi istniec.
+  const manifest = JSON.parse(czytaj('manifest.webmanifest'));
+  const odwolania = [
+    ...(wzorGlowy || []).flatMap((l) => [...l.matchAll(/href="(\/[^"]+)"/g)].map((m) => m[1])),
+    ...manifest.icons.map((i) => i.src),
+    manifest.start_url,
+  ];
+  sprawdzListe(
+    'pliki z naglowka i manifestu istnieja',
+    odwolania.filter((a) => !fs.existsSync(path.join(katalog, a))),
+    []
+  );
+
+  /*
+    Menu "wiecej" (⋯): na stronach, ktore je maja, Eksport i Import siedza w srodku,
+    w tej samej kolejnosci. Przycisk wskazuje pojemnik przez aria-controls.
+  */
+  for (const plik of strony) {
+    const html = bezKomentarzy(czytaj(plik));
+    if (!html.includes('id="przycisk-wiecej"')) continue;
+    const sterowany = /id="przycisk-wiecej"[\s\S]*?aria-controls="([^"]+)"/.exec(html);
+    const i = html.indexOf(`<div id="${sterowany && sterowany[1]}"`);
+    const blok = i < 0 ? '' : html.slice(i, html.indexOf('</div>', i));
+    sprawdzListe(
+      `${plik}: menu ⋯ zawiera Eksport, potem Import`,
+      [...blok.matchAll(/id="(przycisk-eksport|przycisk-import)"/g)].map((m) => m[1]),
+      ['przycisk-eksport', 'przycisk-import']
+    );
+  }
+
+  /*
+    Dolne granice z bloku TELEFON w style.css. To one usuwaja przyblizanie strony
+    przez iOS (pola ponizej 16 px) i za male miejsca do dotkniecia (ponizej 44 px).
+    Zmierzone w przegladarce przy wprowadzeniu; tu pilnujemy, zeby nie zniknely.
+  */
+  const css = fs.readFileSync(path.join(katalog, 'css', 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const start = css.indexOf('@media (max-width: 760px)');
+  let blokTelefonu = '';
+  if (start >= 0) {
+    let glebokosc = 0;
+    for (let k = css.indexOf('{', start); k < css.length; k++) {
+      if (css[k] === '{') glebokosc++;
+      if (css[k] === '}' && --glebokosc === 0) {
+        blokTelefonu = css.slice(start, k + 1);
+        break;
+      }
+    }
+  }
+  // Wszystkie deklaracje dla selektora z bloku TELEFON, sklejone - selektor bywa w kilku regulach.
+  const regula = (selektor) =>
+    [...blokTelefonu.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => m[1].split(',').map((x) => x.trim()).includes(selektor))
+      .map((m) => m[2].trim())
+      .join(' ');
+  sprawdz('blok TELEFON istnieje', blokTelefonu.length > 0);
+  for (const selektor of ['select', 'textarea', "[contenteditable='true']"]) {
+    sprawdz(`telefon: ${selektor} ma czcionke 16 px`, /font-size:\s*16px/.test(regula(selektor)), regula(selektor));
+  }
+  sprawdz('telefon: przycisk ma co najmniej 44 x 44 px',
+    /min-height:\s*44px/.test(regula('button')) && /min-width:\s*44px/.test(regula('button')), regula('button'));
+  sprawdz('telefon: menu jest przypiete do dolu ekranu',
+    /position:\s*fixed/.test(regula('.nawigacja')) && /bottom:\s*0/.test(regula('.nawigacja')), regula('.nawigacja'));
+}
+
 async function testujHigieneCss() {
   sekcja('CSS: KOMORKI TABELI');
 
@@ -3811,6 +3957,7 @@ async function main() {
     await testujPlakietkiZadan();
     await testujKontrastyPalety();
     await testujHigieneCss();
+    await testujUkladTelefonu();
     await testujPorownaniaOkresow(reguly);
     await testujNoweStatystyki(reguly);
     await testujKolumneXp(reguly);

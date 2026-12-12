@@ -753,7 +753,7 @@
 
     // Data w nazwie pliku wg zegara przegladarki - tak samo jak przy eksporcie zadan.
     csv.pobierz(`dziennik-eksport-${filtrDat.dzisiajLokalnie()}.csv`, naglowki, wiersze);
-    pokazStatus(`wyeksportowano ${wszystkie.length}`, 'ok');
+    pokazStatus(`exported ${wszystkie.length}`, 'ok');
   }
 
   // ==========================================================================
@@ -787,7 +787,7 @@
       .map((w) => w.data)
       .filter(Boolean)
       .sort();
-    const zakres = daty.length > 0 ? ` (od ${daty[0]} do ${daty[daty.length - 1]})` : '';
+    const zakres = daty.length > 0 ? ` (from ${daty[0]} to ${daty[daty.length - 1]})` : '';
 
     elPodsumowanie.textContent =
       `Filters pass ${widoczne.length} of ${wszystkie.length} entries${zakres}`;
@@ -1040,7 +1040,7 @@
       const el = document.getElementById(opcje.elementPodsumowania);
       if (!el) continue;
       const ile = filtry[pole].size;
-      el.textContent = ile === 0 ? `${opcje.nazwaFiltra} — wszystkie` : `${opcje.nazwaFiltra} — ${ile}`;
+      el.textContent = ile === 0 ? `${opcje.nazwaFiltra} — all` : `${opcje.nazwaFiltra} — ${ile}`;
     }
   }
 

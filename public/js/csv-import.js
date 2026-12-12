@@ -186,7 +186,7 @@
       // Lista zablokowana dopoki podglad jest otwarty - patrz komentarz przy profilPodgladu.
       if (elProfil) elProfil.disabled = true;
       pokazPodglad(wynik);
-      pokazStatus(`wczytano plik: ${plik.name}`, 'ok');
+      pokazStatus(`file loaded: ${plik.name}`, 'ok');
     } catch (e) {
       schowajPanel();
       pokazStatus('Import: ' + e.message, 'blad');
@@ -210,7 +210,7 @@
       pokazStatus(
         dz
           ? `added ${dz.nowych}, updated ${dz.zaktualizowanych} (fields changed: ${dz.zmienionychPol})`
-          : `zaimportowano ${wynik.zaimportowano} wierszy`,
+          : `imported ${wynik.zaimportowano} rows`,
         'ok'
       );
 
@@ -234,6 +234,6 @@
   elZatwierdz.addEventListener('click', zatwierdz);
   elAnuluj.addEventListener('click', () => {
     schowajPanel();
-    pokazStatus('import anulowany', 'ok');
+    pokazStatus('import cancelled', 'ok');
   });
 })();

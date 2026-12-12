@@ -640,7 +640,7 @@
 
     const miesiace = regulyStatystyk.xpWedlugMiesiecy(wpisy, zadania);
     if (miesiace.length === 0) {
-      s.appendChild(el('p', 'brak-danych', 'Brak danych.'));
+      s.appendChild(el('p', 'brak-danych', 'No data.'));
       return s;
     }
 
@@ -684,7 +684,7 @@
     const td = el('span', 'roznica');
     if (wartosc === null || wartosc === undefined) {
       td.textContent = '—';
-      td.title = 'Za mało danych po jednej ze stron';
+      td.title = 'Not enough data on one side';
       return td;
     }
     td.classList.add(wartosc > 0 ? 'roznica-lepiej' : wartosc < 0 ? 'roznica-gorzej' : 'roznica-bez');
