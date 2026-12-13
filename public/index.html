@@ -2,7 +2,19 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      viewport-fit=cover: strona siega pod zaokraglone rogi i pasek gestow iPhone'a,
+      a CSS odsuwa od nich tresc przez env(safe-area-inset-*). Bez tego dolny pasek
+      nawigacji stalby nad pustym, bialym paskiem.
+      Ten blok jest IDENTYCZNY na wszystkich stronach - pilnuje tego smoke test.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Gamify" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/ikony/ikona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/ikony/apple-touch-icon.png" />
     <title>Tasks</title>
     <link rel="stylesheet" href="/css/style.css" />
     <!--
@@ -25,44 +37,64 @@
 
         Strzalki celowo usuniete: sugerowaly kolejnosc ("Dziennik -&gt;", "&lt;- Zadania"),
         ktorej miedzy tymi stronami nie ma.
+
+        Na telefonie to samo menu jest dolnym paskiem (style.css, blok TELEFON).
+        Zgodnosc menu miedzy stronami pilnuje smoke test.
       -->
       <nav class="nawigacja" aria-label="App sections">
-        <a href="/index.html" aria-current="page">📋 Tasks</a>
-        <a href="/dziennik.html">📓 Journal</a>
-        <a href="/statystyki.html">📊 Stats</a>
-        <a href="/projekty.html">📁 Projects</a>
-        <a href="/postac.html">🎮 Character</a>
+        <a href="/index.html" aria-current="page"><span class="ikona-nawigacji" aria-hidden="true">📋</span> Tasks</a>
+        <a href="/dziennik.html"><span class="ikona-nawigacji" aria-hidden="true">📓</span> Journal</a>
+        <a href="/statystyki.html"><span class="ikona-nawigacji" aria-hidden="true">📊</span> Stats</a>
+        <a href="/projekty.html"><span class="ikona-nawigacji" aria-hidden="true">📁</span> Projects</a>
+        <a href="/postac.html"><span class="ikona-nawigacji" aria-hidden="true">🎮</span> Character</a>
       </nav>
       <!-- Przelacznik motywu: system -> jasny -> ciemny. Tresc i tytul ustawia motyw.js. -->
       <button id="przelacznik-motywu" class="przelacznik-motywu" type="button"></button>
       <button id="przycisk-dodaj" type="button">+ Add task</button>
-      <button id="przycisk-eksport" type="button">Export to CSV</button>
       <!--
-        Wybor profilu importu. Wartosci odpowiadaja kluczom rejestru PROFILE
-        w routes/import.js - endpoint /api/import/:profil przyjmuje je wprost,
-        wiec dodanie profilu to jedna opcja tutaj plus wpis w routes.
-
-        Strona dziennika NIE ma tego wyboru: ma jeden profil, podany przez
-        data-profil na przycisku. Oba sposoby obsluguje public/js/csv-import.js.
+        Menu "wiecej". Na telefonie Eksport i Import (funkcje z komputera) chowaja sie
+        za tym przyciskiem, zeby naglowek miescil sie w jednej linii. Na szerszym ekranie
+        przycisk jest ukryty, a .akcje-dodatkowe ma display: contents - pasek wyglada
+        dokladnie jak wczesniej. Obsluga: public/js/uklad.js.
       -->
-      <label class="wybor-profilu">
-        Source:
-        <select id="profil-importu" title="Where the file you want to load comes from">
-          <option
-            value="zadania"
-            title="A file from the „Export to CSV” button on this page. Headers: Nazwa zadania, Stan, Obszar, Termin…"
-          >
-            Tasks — export from this app
-          </option>
-          <option
-            value="notion-quest-log"
-            title="Notion „Success Plan” export. Loads projects and tasks from one file and links them by the Upstream column."
-          >
-            Notion Success Plan — projects + tasks
-          </option>
-        </select>
-      </label>
-      <button id="przycisk-import" type="button" data-profil="zadania">Import from CSV</button>
+      <button
+        id="przycisk-wiecej"
+        class="przycisk-wiecej"
+        type="button"
+        aria-expanded="false"
+        aria-controls="akcje-dodatkowe"
+        aria-label="More actions"
+        title="More actions"
+      >⋯</button>
+      <div id="akcje-dodatkowe" class="akcje-dodatkowe">
+        <button id="przycisk-eksport" type="button">Export to CSV</button>
+        <!--
+          Wybor profilu importu. Wartosci odpowiadaja kluczom rejestru PROFILE
+          w routes/import.js - endpoint /api/import/:profil przyjmuje je wprost,
+          wiec dodanie profilu to jedna opcja tutaj plus wpis w routes.
+
+          Strona dziennika NIE ma tego wyboru: ma jeden profil, podany przez
+          data-profil na przycisku. Oba sposoby obsluguje public/js/csv-import.js.
+        -->
+        <label class="wybor-profilu">
+          Source:
+          <select id="profil-importu" title="Where the file you want to load comes from">
+            <option
+              value="zadania"
+              title="A file from the „Export to CSV” button on this page. Headers: Nazwa zadania, Stan, Obszar, Termin…"
+            >
+              Tasks — export from this app
+            </option>
+            <option
+              value="notion-quest-log"
+              title="Notion „Success Plan” export. Loads projects and tasks from one file and links them by the Upstream column."
+            >
+              Notion Success Plan — projects + tasks
+            </option>
+          </select>
+        </label>
+        <button id="przycisk-import" type="button" data-profil="zadania">Import from CSV</button>
+      </div>
       <!--
         Ukryty input pliku: przycisk wyzej wywoluje go programowo, zeby oba
         przyciski wygladaly tak samo. accept to tylko podpowiedz dla okna wyboru
@@ -192,47 +224,55 @@
       </div>
     </section>
 
-    <table id="tabela-zadan">
-      <thead id="naglowki" title="Click a header to sort">
-        <tr>
-          <th class="kol-id" data-kolumna="id">#</th>
-          <th class="kol-stan" data-kolumna="stan">Status</th>
-          <th class="kol-nazwa" data-kolumna="nazwa">Name</th>
-          <th class="kol-priorytet" data-kolumna="priorytet">Priority</th>
-          <!-- Trudnosc jest NIEZALEZNA od priorytetu: priorytet = pilnosc (zarzadzanie),
-               trudnosc = waga zadania przy naliczaniu XP. -->
-          <th class="kol-trudnosc" data-kolumna="trudnosc" title="Task weight when XP is calculated">
-            Difficulty
-          </th>
-          <th
-            class="kol-godziny"
-            data-kolumna="czas_trwania_godziny"
-            title="How many hours it actually took — entered by hand, counts towards XP"
-          >
-            Time (h)
-          </th>
-          <th class="kol-obszar" data-kolumna="obszar">Area</th>
-          <th class="kol-projekt" data-kolumna="projekt_id" title="Parent project — a container, gives no XP">Project</th>
-          <th class="kol-data" data-kolumna="start_zadania">Start</th>
-          <th class="kol-data" data-kolumna="termin">Due</th>
-          <th class="kol-liczba" data-kolumna="dni_do_terminu" title="Computed: due date minus today">
-            Days to due
-          </th>
-          <th class="kol-data" data-kolumna="czas_zakonczenia">Completed</th>
-          <!--
-            XP liczy SERWER (lib/nagrody.js) i przysyła gotowe z /api/zadania -
-            przegladarka niczego tu nie przelicza, zeby silnik nie mial dwoch
-            implementacji. Kolumna jest tylko do odczytu, wiec nie ma data-kolumna
-            do sortowania po stronie bazy - sortowanie obsluguje reguly-zadan.js.
-          -->
-          <th class="kol-liczba" data-kolumna="xp" title="How much XP this task gives: hours × difficulty multiplier, times the timeliness multiplier">
-            XP
-          </th>
-          <th class="kol-akcje"></th>
-        </tr>
-      </thead>
-      <tbody id="wiersze"></tbody>
-    </table>
+    <!--
+      Opakowanie tabeli: na telefonie tabela przewija sie w bok WEWNATRZ niego,
+      a nie cala strona. Gdy strona jest szersza niz ekran, przegladarka telefonu
+      poszerza caly obszar strony i dolny pasek nawigacji wypada poza widok.
+      Na komputerze opakowanie nic nie zmienia (reguly tylko w bloku TELEFON).
+    -->
+    <div class="przewijanie-poziome">
+      <table id="tabela-zadan">
+        <thead id="naglowki" title="Click a header to sort">
+          <tr>
+            <th class="kol-id" data-kolumna="id">#</th>
+            <th class="kol-stan" data-kolumna="stan">Status</th>
+            <th class="kol-nazwa" data-kolumna="nazwa">Name</th>
+            <th class="kol-priorytet" data-kolumna="priorytet">Priority</th>
+            <!-- Trudnosc jest NIEZALEZNA od priorytetu: priorytet = pilnosc (zarzadzanie),
+                 trudnosc = waga zadania przy naliczaniu XP. -->
+            <th class="kol-trudnosc" data-kolumna="trudnosc" title="Task weight when XP is calculated">
+              Difficulty
+            </th>
+            <th
+              class="kol-godziny"
+              data-kolumna="czas_trwania_godziny"
+              title="How many hours it actually took — entered by hand, counts towards XP"
+            >
+              Time (h)
+            </th>
+            <th class="kol-obszar" data-kolumna="obszar">Area</th>
+            <th class="kol-projekt" data-kolumna="projekt_id" title="Parent project — a container, gives no XP">Project</th>
+            <th class="kol-data" data-kolumna="start_zadania">Start</th>
+            <th class="kol-data" data-kolumna="termin">Due</th>
+            <th class="kol-liczba" data-kolumna="dni_do_terminu" title="Computed: due date minus today">
+              Days to due
+            </th>
+            <th class="kol-data" data-kolumna="czas_zakonczenia">Completed</th>
+            <!--
+              XP liczy SERWER (lib/nagrody.js) i przysyła gotowe z /api/zadania -
+              przegladarka niczego tu nie przelicza, zeby silnik nie mial dwoch
+              implementacji. Kolumna jest tylko do odczytu, wiec nie ma data-kolumna
+              do sortowania po stronie bazy - sortowanie obsluguje reguly-zadan.js.
+            -->
+            <th class="kol-liczba" data-kolumna="xp" title="How much XP this task gives: hours × difficulty multiplier, times the timeliness multiplier">
+              XP
+            </th>
+            <th class="kol-akcje"></th>
+          </tr>
+        </thead>
+        <tbody id="wiersze"></tbody>
+      </table>
+    </div>
 
     <!--
       Doladowanie listy. Tabela rysuje tylko pierwsze N wierszy tego, co przeszlo
@@ -251,5 +291,6 @@
     <script src="/js/reguly-zadan.js"></script>
     <script src="/js/csv-import.js"></script>
     <script src="/js/zadania.js"></script>
+    <script src="/js/uklad.js"></script>
   </body>
 </html>

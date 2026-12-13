@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ikona aplikacji: podwojna strzalka w gore ("level up") na kolorze akcentu.
+       Pelne tlo bez zaokraglen - iOS i Android przycinaja ksztalt same. -->
+  <rect width="512" height="512" fill="#2f6fd0"/>
+  <g fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="146,268 256,158 366,268"/>
+    <polyline points="146,382 256,272 366,382"/>
+  </g>
+</svg>

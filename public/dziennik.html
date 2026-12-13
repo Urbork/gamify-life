@@ -2,7 +2,19 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      viewport-fit=cover: strona siega pod zaokraglone rogi i pasek gestow iPhone'a,
+      a CSS odsuwa od nich tresc przez env(safe-area-inset-*). Bez tego dolny pasek
+      nawigacji stalby nad pustym, bialym paskiem.
+      Ten blok jest IDENTYCZNY na wszystkich stronach - pilnuje tego smoke test.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Gamify" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/ikony/ikona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/ikony/apple-touch-icon.png" />
     <title>Journal</title>
     <link rel="stylesheet" href="/css/style.css" />
     <!--
@@ -25,19 +37,39 @@
 
         Strzalki celowo usuniete: sugerowaly kolejnosc ("Dziennik -&gt;", "&lt;- Zadania"),
         ktorej miedzy tymi stronami nie ma.
+
+        Na telefonie to samo menu jest dolnym paskiem (style.css, blok TELEFON).
+        Zgodnosc menu miedzy stronami pilnuje smoke test.
       -->
       <nav class="nawigacja" aria-label="App sections">
-        <a href="/index.html">📋 Tasks</a>
-        <a href="/dziennik.html" aria-current="page">📓 Journal</a>
-        <a href="/statystyki.html">📊 Stats</a>
-        <a href="/projekty.html">📁 Projects</a>
-        <a href="/postac.html">🎮 Character</a>
+        <a href="/index.html"><span class="ikona-nawigacji" aria-hidden="true">📋</span> Tasks</a>
+        <a href="/dziennik.html" aria-current="page"><span class="ikona-nawigacji" aria-hidden="true">📓</span> Journal</a>
+        <a href="/statystyki.html"><span class="ikona-nawigacji" aria-hidden="true">📊</span> Stats</a>
+        <a href="/projekty.html"><span class="ikona-nawigacji" aria-hidden="true">📁</span> Projects</a>
+        <a href="/postac.html"><span class="ikona-nawigacji" aria-hidden="true">🎮</span> Character</a>
       </nav>
       <!-- Przelacznik motywu: system -> jasny -> ciemny. Tresc i tytul ustawia motyw.js. -->
       <button id="przelacznik-motywu" class="przelacznik-motywu" type="button"></button>
       <button id="przycisk-dodaj" type="button">+ Add entry</button>
-      <button id="przycisk-eksport" type="button">Export to CSV</button>
-      <button id="przycisk-import" type="button" data-profil="dziennik">Import from CSV</button>
+      <!--
+        Menu "wiecej". Na telefonie Eksport i Import (funkcje z komputera) chowaja sie
+        za tym przyciskiem, zeby naglowek miescil sie w jednej linii. Na szerszym ekranie
+        przycisk jest ukryty, a .akcje-dodatkowe ma display: contents - pasek wyglada
+        dokladnie jak wczesniej. Obsluga: public/js/uklad.js.
+      -->
+      <button
+        id="przycisk-wiecej"
+        class="przycisk-wiecej"
+        type="button"
+        aria-expanded="false"
+        aria-controls="akcje-dodatkowe"
+        aria-label="More actions"
+        title="More actions"
+      >⋯</button>
+      <div id="akcje-dodatkowe" class="akcje-dodatkowe">
+        <button id="przycisk-eksport" type="button">Export to CSV</button>
+        <button id="przycisk-import" type="button" data-profil="dziennik">Import from CSV</button>
+      </div>
       <input type="file" id="plik-importu" accept=".csv,text/csv" hidden />
       <span id="status" class="status" role="status" aria-live="polite"></span>
     </header>
@@ -102,36 +134,44 @@
       data-kolumna = klucz sortowania; naglowek bez tego atrybutu jest nieklikalny.
       Domyslne sortowanie: data malejaco (najnowszy wpis u gory).
     -->
-    <table id="tabela-dziennika">
-      <thead id="naglowki" title="Click a header to sort">
-        <tr>
-          <th class="kol-id" data-kolumna="id">#</th>
-          <th class="kol-dzien" data-kolumna="data">Date</th>
-          <th class="kol-godzina" data-kolumna="pobudka">Wake-up</th>
-          <th class="kol-ocena" data-kolumna="godziny_snu">Sleep (h)</th>
-          <th class="kol-ocena" data-kolumna="jakosc_snu">Sleep quality</th>
-          <th class="kol-ocena" data-kolumna="stres">Calm</th>
-          <th class="kol-ocena" data-kolumna="nastroj">Mood</th>
-          <th class="kol-ocena" data-kolumna="intencjonalnosc">Intentionality</th>
-          <th class="kol-tekst" data-kolumna="trzy_slowa">Three words</th>
-          <th class="kol-tekst-szeroki" data-kolumna="nawyki">Habits</th>
-          <th class="kol-tekst" data-kolumna="wdziecznosc">Gratitude</th>
-          <th class="kol-tekst" data-kolumna="bledy">Mistakes</th>
-          <th class="kol-tekst" data-kolumna="rozmowa">Conversation</th>
-          <th class="kol-tekst" data-kolumna="co_poszlo_dobrze">What went well</th>
-          <th class="kol-tekst" data-kolumna="jutro_wazne">Important tomorrow</th>
-          <th class="kol-tekst" data-kolumna="do_przemyslenia">To think about</th>
-          <!-- Licznik wypelnionych pol refleksyjnych. Tylko do odczytu - informacyjny,
-               pokazuje ile z szesciu pol dzien ma opisanych. -->
-          <th class="kol-refleksje" title="How many of the six reflective fields are filled">Reflections</th>
-          <th class="kol-tekst" data-kolumna="sniadanie">Breakfast</th>
-          <th class="kol-tekst" data-kolumna="obiad">Lunch</th>
-          <th class="kol-tekst" data-kolumna="kolacja">Dinner</th>
-          <th class="kol-akcje"></th>
-        </tr>
-      </thead>
-      <tbody id="wiersze"></tbody>
-    </table>
+    <!--
+      Opakowanie tabeli: na telefonie tabela przewija sie w bok WEWNATRZ niego,
+      a nie cala strona. Gdy strona jest szersza niz ekran, przegladarka telefonu
+      poszerza caly obszar strony i dolny pasek nawigacji wypada poza widok.
+      Na komputerze opakowanie nic nie zmienia (reguly tylko w bloku TELEFON).
+    -->
+    <div class="przewijanie-poziome">
+      <table id="tabela-dziennika">
+        <thead id="naglowki" title="Click a header to sort">
+          <tr>
+            <th class="kol-id" data-kolumna="id">#</th>
+            <th class="kol-dzien" data-kolumna="data">Date</th>
+            <th class="kol-godzina" data-kolumna="pobudka">Wake-up</th>
+            <th class="kol-ocena" data-kolumna="godziny_snu">Sleep (h)</th>
+            <th class="kol-ocena" data-kolumna="jakosc_snu">Sleep quality</th>
+            <th class="kol-ocena" data-kolumna="stres">Calm</th>
+            <th class="kol-ocena" data-kolumna="nastroj">Mood</th>
+            <th class="kol-ocena" data-kolumna="intencjonalnosc">Intentionality</th>
+            <th class="kol-tekst" data-kolumna="trzy_slowa">Three words</th>
+            <th class="kol-tekst-szeroki" data-kolumna="nawyki">Habits</th>
+            <th class="kol-tekst" data-kolumna="wdziecznosc">Gratitude</th>
+            <th class="kol-tekst" data-kolumna="bledy">Mistakes</th>
+            <th class="kol-tekst" data-kolumna="rozmowa">Conversation</th>
+            <th class="kol-tekst" data-kolumna="co_poszlo_dobrze">What went well</th>
+            <th class="kol-tekst" data-kolumna="jutro_wazne">Important tomorrow</th>
+            <th class="kol-tekst" data-kolumna="do_przemyslenia">To think about</th>
+            <!-- Licznik wypelnionych pol refleksyjnych. Tylko do odczytu - informacyjny,
+                 pokazuje ile z szesciu pol dzien ma opisanych. -->
+            <th class="kol-refleksje" title="How many of the six reflective fields are filled">Reflections</th>
+            <th class="kol-tekst" data-kolumna="sniadanie">Breakfast</th>
+            <th class="kol-tekst" data-kolumna="obiad">Lunch</th>
+            <th class="kol-tekst" data-kolumna="kolacja">Dinner</th>
+            <th class="kol-akcje"></th>
+          </tr>
+        </thead>
+        <tbody id="wiersze"></tbody>
+      </table>
+    </div>
 
     <!--
       Doladowanie listy. Tabela rysuje tylko pierwsze N wierszy tego, co przeszlo
@@ -171,5 +211,6 @@
     <script src="/js/reguly-dziennika.js"></script>
     <script src="/js/csv-import.js"></script>
     <script src="/js/dziennik.js"></script>
+    <script src="/js/uklad.js"></script>
   </body>
 </html>

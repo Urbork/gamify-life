@@ -920,7 +920,7 @@
       // nadaje serwer - patrz routes/zadania.js.
       const nowe = await api.post('/api/zadania');
       const pasuje = pokazNowyWiersz(nowe);
-      pokazStatus(pasuje ? 'dodano zadanie' : 'task added — does not match the filters, but stays visible', 'ok');
+      pokazStatus(pasuje ? 'task added' : 'task added — does not match the filters, but stays visible', 'ok');
     } catch (e) {
       pokazStatus(e.message, 'blad');
     }
@@ -946,7 +946,7 @@
 
   async function usunZadanie(id) {
     const z = zadania.get(id);
-    const etykieta = z && z.nazwa ? `„${z.nazwa}”` : `bez nazwy (#${id})`;
+    const etykieta = z && z.nazwa ? `„${z.nazwa}”` : `untitled (#${id})`;
     if (!confirm(`Delete task ${etykieta}? This cannot be undone.`)) return;
 
     try {
@@ -1032,7 +1032,7 @@
     ]);
 
     csv.pobierz(`zadania-eksport-${dzisiajISO()}.csv`, KOLUMNY_CSV, wiersze);
-    pokazStatus(`wyeksportowano ${wszystkie.length}`, 'ok');
+    pokazStatus(`exported ${wszystkie.length}`, 'ok');
   }
 
   // ==========================================================================
@@ -1144,22 +1144,22 @@
 
   /** Przepisuje stan kontrolek do obiektu `filtry` i przerysowuje tabele. */
   /*
-    Podsumowanie zwinietego pola filtra: 'Obszar — wszystkie' / '3 wybrane' / '2 wykluczone'.
+    Podsumowanie zwinietego pola filtra: 'Area — all' / 'Area — 3 selected' / 'Area — 2 excluded'.
 
     Bez tego zwiniete pole ukrywaloby fakt, ze cos odsiewa - a to dokladnie ten
     rodzaj cichego znikania wierszy, ktoremu ma zapobiegac baner nad tabela.
     Naglowek pola z aktywnym wyborem jest dodatkowo wyrozniony (data-aktywny).
   */
   function opiszPole(nazwa, zbior, tryb) {
-    if (!zbior || zbior.size === 0) return `${nazwa} — wszystkie`;
-    const forma = tryb === 'wyklucz' ? 'wykluczone' : 'wybrane';
+    if (!zbior || zbior.size === 0) return `${nazwa} — all`;
+    const forma = tryb === 'wyklucz' ? 'excluded' : 'selected';
     return `${nazwa} — ${zbior.size} ${forma}`;
   }
 
   function odswiezPodsumowaniaZwijanych() {
     for (const [el, nazwa, zbior, tryb] of [
-      [elPodsumowanieObszary, 'Obszar', filtry.obszary, filtry.obszaryTryb],
-      [elPodsumowanieProjekty, 'Projekt', filtry.projekty, filtry.projektyTryb],
+      [elPodsumowanieObszary, 'Area', filtry.obszary, filtry.obszaryTryb],
+      [elPodsumowanieProjekty, 'Project', filtry.projekty, filtry.projektyTryb],
     ]) {
       el.textContent = opiszPole(nazwa, zbior, tryb);
       el.dataset.aktywny = zbior && zbior.size > 0 ? 'tak' : 'nie';

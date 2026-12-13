@@ -2,7 +2,19 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      viewport-fit=cover: strona siega pod zaokraglone rogi i pasek gestow iPhone'a,
+      a CSS odsuwa od nich tresc przez env(safe-area-inset-*). Bez tego dolny pasek
+      nawigacji stalby nad pustym, bialym paskiem.
+      Ten blok jest IDENTYCZNY na wszystkich stronach - pilnuje tego smoke test.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Gamify" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/ikony/ikona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/ikony/apple-touch-icon.png" />
     <title>Stats</title>
     <link rel="stylesheet" href="/css/style.css" />
     <!--
@@ -25,13 +37,16 @@
 
         Strzalki celowo usuniete: sugerowaly kolejnosc ("Dziennik -&gt;", "&lt;- Zadania"),
         ktorej miedzy tymi stronami nie ma.
+
+        Na telefonie to samo menu jest dolnym paskiem (style.css, blok TELEFON).
+        Zgodnosc menu miedzy stronami pilnuje smoke test.
       -->
       <nav class="nawigacja" aria-label="App sections">
-        <a href="/index.html">📋 Tasks</a>
-        <a href="/dziennik.html">📓 Journal</a>
-        <a href="/statystyki.html" aria-current="page">📊 Stats</a>
-        <a href="/projekty.html">📁 Projects</a>
-        <a href="/postac.html">🎮 Character</a>
+        <a href="/index.html"><span class="ikona-nawigacji" aria-hidden="true">📋</span> Tasks</a>
+        <a href="/dziennik.html"><span class="ikona-nawigacji" aria-hidden="true">📓</span> Journal</a>
+        <a href="/statystyki.html" aria-current="page"><span class="ikona-nawigacji" aria-hidden="true">📊</span> Stats</a>
+        <a href="/projekty.html"><span class="ikona-nawigacji" aria-hidden="true">📁</span> Projects</a>
+        <a href="/postac.html"><span class="ikona-nawigacji" aria-hidden="true">🎮</span> Character</a>
       </nav>
       <!-- Przelacznik motywu: system -> jasny -> ciemny. Tresc i tytul ustawia motyw.js. -->
       <button id="przelacznik-motywu" class="przelacznik-motywu" type="button"></button>

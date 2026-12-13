@@ -617,7 +617,7 @@ td.komorka-wyboru:hover {
 }
 
 td.komorka-wyboru:empty::before {
-  content: 'kliknij, aby wybrać';
+  content: 'pick…';
   color: var(--tekst-slaby);
 }
 
@@ -975,7 +975,7 @@ td input:focus {
    Zawezone do kolumny nazwy: bez tego napis pojawialby sie w KAZDEJ pustej
    komorce tekstowej, a w dzienniku puste pola sa norma (18 kolumn refleksji). */
 td.kol-nazwa[contenteditable]:empty::before {
-  content: 'bez nazwy';
+  content: 'untitled';
   color: var(--tekst-slaby);
 }
 
@@ -1417,4 +1417,345 @@ td.duplikat-daty {
   padding: 6px 10px;
   margin: 6px 0;
   font-size: 12px;
+}
+
+/* --- menu "wiecej" w naglowku -------------------------------------------------
+  Na szerokim ekranie przycisk ⋯ nie istnieje, a pojemnik akcji ma display: contents:
+  jego przyciski staja sie zwyklymi elementami paska, wiec uklad jest taki jak przed
+  wprowadzeniem menu. Na telefonie przejmuja to reguly z bloku "TELEFON" nizej.
+*/
+.przycisk-wiecej {
+  display: none;
+}
+
+.akcje-dodatkowe {
+  display: contents;
+}
+
+/* ==============================================================================
+  TELEFON (do 760 px szerokosci).
+
+  Wszystko ponizej dziala WYLACZNIE na waskim ekranie - na komputerze strona
+  wyglada tak jak wczesniej. Prog 760 px obejmuje kazdy telefon w pionie;
+  w poziomie (844 px na iPhonie) zostaje uklad komputerowy z tabelami.
+
+  Trzy liczby, ktore ten blok pilnuje (mierzone w widoku 390 x 844):
+  - pola formularza maja co najmniej 16 px czcionki. Przy mniejszej iOS Safari
+    przybliza strone po dotknieciu pola i po wyjsciu z niego nie oddala;
+  - miejsca do dotkniecia maja co najmniej 44 px (zalecenie Apple), bo palec
+    jest mniej dokladny niz kursor;
+  - nawigacja jest na dole ekranu, w zasiegu kciuka, i nie przewija sie z trescia.
+
+  Kolory: tylko zmienne palety i tylko pary sprawdzane przez test kontrastu.
+============================================================================== */
+@media (max-width: 760px) {
+  :root {
+    /* Wysokosc dolnego paska bez strefy gestow - uzywana w kilku miejscach. */
+    --pasek-dolny: 56px;
+  }
+
+  html {
+    /* iOS powieksza tekst po obroceniu telefonu - bez tego uklad "skacze". */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 16px;
+    padding: 12px max(12px, env(safe-area-inset-right)) calc(var(--pasek-dolny) + env(safe-area-inset-bottom) + 16px)
+      max(12px, env(safe-area-inset-left));
+  }
+
+  /* Brak opoznienia i przyblizenia przy podwojnym dotknieciu przycisku. */
+  button,
+  a,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* --- naglowek: jedna linia --------------------------------------------- */
+
+  .pasek {
+    flex-wrap: nowrap;
+    gap: 6px;
+    position: relative;
+  }
+
+  .pasek h1 {
+    flex: 1;
+    min-width: 0;
+    font-size: 22px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .przelacznik-motywu {
+    font-size: 18px;
+  }
+
+  .przycisk-wiecej {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  /* Eksport i Import w rozwijanym menu pod przyciskiem ⋯. */
+  .akcje-dodatkowe {
+    display: none;
+  }
+
+  .pasek[data-menu-otwarte] .akcje-dodatkowe {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 30;
+    min-width: 260px;
+    margin-top: 4px;
+    padding: 10px;
+    background: var(--tlo);
+    border: 1px solid var(--ramka);
+    border-radius: 10px;
+    box-shadow: 0 6px 20px var(--cien);
+  }
+
+  .akcje-dodatkowe .wybor-profilu {
+    flex-direction: column;
+    align-items: stretch;
+    white-space: normal;
+  }
+
+  /* --- nawigacja: pasek na dole ekranu ------------------------------------ */
+
+  .nawigacja {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--tlo);
+    border-top: 1px solid var(--ramka);
+  }
+
+  .nawigacja a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: var(--pasek-dolny);
+    padding: 4px 2px;
+    border: none;
+    border-radius: 0;
+    color: var(--tekst);
+    font-size: 11px;
+  }
+
+  .ikona-nawigacji {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  /* Biezaca strona: kolor akcentu i kreska u gory, bez tla kafelka. */
+  .nawigacja a[aria-current='page'] {
+    background: none;
+    color: var(--akcent);
+    font-weight: bold;
+    box-shadow: inset 0 3px 0 var(--akcent);
+  }
+
+  /* --- komunikat ("saved", bledy) na dole ekranu, nad paskiem ------------- */
+
+  .status {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(var(--pasek-dolny) + env(safe-area-inset-bottom) + 8px);
+    z-index: 25;
+    padding: 10px 14px;
+    border: 1px solid var(--ramka);
+    border-radius: 10px;
+    background: var(--tlo);
+    box-shadow: 0 4px 16px var(--cien);
+    font-size: 15px;
+    text-align: center;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .status.ok {
+    background: var(--zapis-tlo);
+  }
+
+  .status.blad {
+    background: var(--blad-tlo);
+  }
+
+  /* --- pola formularza: 16 px, 44 px -------------------------------------- */
+
+  /*
+    !important TYLKO przy czcionce pol, bo to twarda dolna granica: kilka starszych
+    regul ustawia `font: inherit` w kontenerach z czcionka 13 px (np. .filtry
+    input[type='search']) i wygrywaloby specyficznoscia. Wtedy iOS znow przyblizalby
+    strone po dotknieciu pola.
+  */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea,
+  [contenteditable='true'] {
+    font-size: 16px !important;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+
+  /* Komorki tabeli: wiersz co najmniej na wysokosc palca (height na <td> dziala jak min-height). */
+  tbody td {
+    height: 44px;
+  }
+
+  /* --- panel filtrow ------------------------------------------------------- */
+
+  .filtry {
+    font-size: 16px;
+  }
+
+  .filtry > summary {
+    padding: 11px 12px;
+  }
+
+  .filtr-zwijany > summary {
+    min-height: 44px;
+    padding: 12px 0;
+    font-size: 13px;
+  }
+
+  .filtr-szeroki {
+    flex-basis: 100%;
+  }
+
+  /* Pole wyboru dostaje cala etykiete jako miejsce do dotkniecia. */
+  .checkboxy label,
+  .tryb-filtra label,
+  .pozycja-wyboru label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  .checkboxy {
+    gap: 0 16px;
+  }
+
+  .tryb-filtra {
+    font-size: 14px;
+    gap: 16px;
+  }
+
+  .presety button {
+    font-size: 14px;
+  }
+
+  /* --- panel nawykow i slow: arkusz u dolu ekranu -------------------------- */
+
+  /*
+    Na komputerze panel stoi przy kliknietej komorce (pozycje ustawia dziennik.js
+    w stylu elementu). Na telefonie komorka bywa poza ekranem, a panel o szerokosci
+    320 px wystawalby za krawedz - wiec zawsze jest arkuszem nad dolnym paskiem.
+    !important nadpisuje pozycje wpisana przez skrypt w atrybut style.
+  */
+  .panel-wyboru {
+    position: fixed;
+    top: auto !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(var(--pasek-dolny) + env(safe-area-inset-bottom) + 8px);
+    z-index: 30;
+    width: auto;
+    max-height: 60vh;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+
+  .akcje-wyboru button {
+    font-size: 16px;
+  }
+
+  /* --- szerokie tabele: przewijanie w bok we wlasnym okienku -------------- */
+
+  /*
+    Strona NIE moze byc szersza niz ekran: wtedy przegladarka telefonu poszerza
+    caly obszar strony, a przypiety dolny pasek wypada poza widok (zmierzone).
+    Tabele zadan, dziennika i projektow maja opakowanie w HTML. Tabele statystyk
+    buduje skrypt - te przewijaja sie same (display: block na <table>; komorki
+    zostaja table-cell, sprawdza to test higieny CSS).
+
+    Cena: naglowek tabeli nie przykleja sie juz u gory ekranu przy przewijaniu
+    w dol, bo przykleja sie do najblizszego przewijanego pojemnika. Tabele zadan
+    i dziennika na telefonie zastapia karty (etapy 2 i 3).
+  */
+  .przewijanie-poziome {
+    overflow-x: auto;
+  }
+
+  .statystyki table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Status projektu: lista wyboru nie moze sie zwezic do dwoch liter. */
+  #tabela-projektow .kol-stan {
+    min-width: 130px;
+  }
+
+  /* --- zakladki statystyk: jeden przewijany rzad zamiast trzech ------------ */
+
+  .zakladki {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .zakladka {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 15px;
+  }
+}
+
+/* Ekran dotykowy (bez kursora): ikony, ktore normalnie pojawiaja sie dopiero
+   pod kursorem, sa widoczne od razu - na telefonie nie ma czego "najechac". */
+@media (hover: none) {
+  .akcje-wyboru button {
+    opacity: 1;
+  }
 }
