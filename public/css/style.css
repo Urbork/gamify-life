@@ -1432,6 +1432,12 @@ td.duplikat-daty {
   display: contents;
 }
 
+/* Karta dnia w dzienniku istnieje tylko na telefonie - na komputerze jest tabela. */
+.karta-dnia,
+.naglowek-historii {
+  display: none;
+}
+
 /* ==============================================================================
   TELEFON (do 760 px szerokosci).
 
@@ -1707,6 +1713,213 @@ td.duplikat-daty {
 
   .akcje-wyboru button {
     font-size: 16px;
+  }
+
+  /* --- karta dnia w dzienniku ---------------------------------------------- */
+
+  /*
+    Jeden wpis od gory do dolu. Kolory tylko z palety i tylko w parach sprawdzanych
+    testem kontrastu: tekst na --tlo / --tlo-wybrane, akcent na --tlo.
+    Wybrana ocena i plakietka maja ZNACZNIK, nie tylko kolor (✓ i ramka akcentu).
+  */
+  .karta-dnia {
+    display: block;
+    margin: 0 0 20px;
+    padding: 4px 14px 14px;
+    border: 1px solid var(--ramka);
+    border-radius: 14px;
+    background: var(--tlo);
+  }
+
+  .karta-nawigacja {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -6px;
+  }
+
+  .karta-nawigacja h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 20px;
+    text-align: center;
+  }
+
+  .karta-nawigacja button {
+    border: none;
+    background: none;
+    font-size: 28px;
+    line-height: 1;
+    color: var(--akcent);
+  }
+
+  .karta-nawigacja button:disabled {
+    color: var(--tekst-slaby);
+    opacity: 0.4;
+  }
+
+  .karta-dnia[data-brak-wpisu] #karta-tresc {
+    padding: 8px 0 4px;
+    text-align: center;
+  }
+
+  /* Akcent jako tlo, --tlo jako tekst: ta sama para co "akcent na tle" z testu kontrastu
+     (w obu motywach), tylko odwrocona - kontrast sie nie zmienia. */
+  .przycisk-glowny {
+    width: 100%;
+    margin-top: 8px;
+    border: none;
+    border-radius: 10px;
+    background: var(--akcent);
+    color: var(--tlo);
+    font-weight: bold;
+  }
+
+  .pole-karty {
+    display: block;
+    padding: 12px 0;
+    border-top: 1px solid var(--ramka);
+  }
+
+  .pole-karty label {
+    display: block;
+  }
+
+  .etykieta-pola {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--tekst-slaby);
+    text-transform: uppercase;
+  }
+
+  .opis-oceny {
+    font-weight: normal;
+    text-transform: none;
+    color: var(--tekst);
+  }
+
+  .pole-karty input,
+  .pole-karty textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 8px;
+    background: var(--tlo);
+    color: var(--tekst);
+    font: inherit;
+  }
+
+  .pole-karty textarea {
+    resize: vertical;
+  }
+
+  /* Oceny: rzad rownych przyciskow, emotka nad liczba. */
+  .oceny-przyciski {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 6px;
+  }
+
+  .oceny-przyciski button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 0;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 10px;
+    background: var(--tlo);
+    color: var(--tekst);
+  }
+
+  .ocena-emoji {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+
+  .ocena-liczba {
+    font-size: 13px;
+  }
+
+  .oceny-przyciski button[aria-pressed='true'],
+  .plakietka-wyboru[aria-pressed='true'] {
+    background: var(--tlo-wybrane);
+    border-color: var(--akcent);
+    box-shadow: inset 0 0 0 1px var(--akcent);
+    font-weight: bold;
+  }
+
+  /* Nawyki i slowa: plakietki do dotykania zamiast wysuwanego panelu. */
+  .plakietki-wyboru {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .plakietka-wyboru {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 22px;
+    background: var(--tlo);
+    color: var(--tekst);
+  }
+
+  .plakietka-wyboru[aria-pressed='true']::before {
+    content: '✓';
+    margin-right: 6px;
+    color: var(--akcent);
+  }
+
+  .plakietka-wyboru .slowo {
+    margin: 0;
+  }
+
+  .otworz-liste {
+    margin-top: 10px;
+    border: none;
+    background: none;
+    padding-left: 0;
+    color: var(--akcent);
+  }
+
+  .wiecej-pol {
+    border-top: 1px solid var(--ramka);
+  }
+
+  .wiecej-pol > summary {
+    padding: 12px 0;
+    min-height: 44px;
+    color: var(--akcent);
+    cursor: pointer;
+  }
+
+  .wiecej-pol[open] > summary {
+    margin-bottom: 0;
+  }
+
+  .uwaga-karty {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-left: 3px solid var(--uwaga);
+    background: var(--uwaga-tlo);
+    font-size: 14px;
+  }
+
+  .wpis-karty.blad-zapisu {
+    outline: 2px solid var(--alarm);
+    outline-offset: 4px;
+  }
+
+  .naglowek-historii {
+    display: block;
+    margin: 0 0 10px;
+    font-size: 18px;
   }
 
   /* --- szerokie tabele: przewijanie w bok we wlasnym okienku -------------- */
