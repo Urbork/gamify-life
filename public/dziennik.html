@@ -75,6 +75,23 @@
     </header>
 
     <!--
+      Karta jednego dnia - widoczna TYLKO na telefonie (na komputerze ukrywa ja CSS).
+      Pola i ich kolejnosc bierze z public/js/pola-dziennika.js, tak jak tabela nizej,
+      i zapisuje ta sama droga (zapiszPole w dziennik.js). Tresc buduje skrypt.
+    -->
+    <section id="karta-dnia" class="karta-dnia" aria-labelledby="karta-tytul">
+      <div class="karta-nawigacja">
+        <button type="button" id="karta-poprzedni" aria-label="Previous day" title="Previous day">‹</button>
+        <h2 id="karta-tytul">Today</h2>
+        <button type="button" id="karta-nastepny" aria-label="Next day" title="Next day">›</button>
+      </div>
+      <div id="karta-tresc"></div>
+    </section>
+
+    <!-- Na telefonie: naglowek nad filtrami i tabela, oddziela je od karty dnia. -->
+    <h2 class="naglowek-historii">All entries</h2>
+
+    <!--
       Panel filtrow - ten sam uklad i te same klasy CSS co na stronie zadan.
       Liste nawykow buduje public/js/dziennik.js ze slownika z /api/slowniki,
       zeby dopisanie nawyku w config/slowniki.js od razu pojawialo sie w filtrach.
@@ -209,6 +226,7 @@
     <script src="/js/filtr-dat.js"></script>
     <script src="/js/reguly-statystyk.js"></script>
     <script src="/js/reguly-dziennika.js"></script>
+    <script src="/js/pola-dziennika.js"></script>
     <script src="/js/csv-import.js"></script>
     <script src="/js/dziennik.js"></script>
     <script src="/js/uklad.js"></script>

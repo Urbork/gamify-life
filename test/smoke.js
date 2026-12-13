@@ -136,6 +136,7 @@ function zaladujReguly() {
     'reguly-zadan.js',
     'reguly-dziennika.js',
     'reguly-statystyk.js',
+    'pola-dziennika.js',
   ]) {
     const kod = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
     vm.runInContext(kod, sandbox, { filename: plik });
@@ -148,7 +149,7 @@ function zaladujReguly() {
     wykonanym w tym samym kontekscie.
   */
   return vm.runInContext(
-    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk })',
+    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika })',
     sandbox
   );
 }
@@ -2763,43 +2764,151 @@ async function testujAtrybuty() {
   for (const id of idDoSprzatniecia) await zapytaj('DELETE', `/api/zadania/${id}`);
 }
 
-async function testujKolejnoscKolumnDziennika() {
+async function testujKolejnoscKolumnDziennika(reguly) {
   sekcja('DZIENNIK: KOLEJNOSC KOLUMN KONTRA NAGLOWKI');
 
+  const { polaDziennika } = reguly;
   const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'dziennik.html'), 'utf8');
   const thead = html.slice(html.indexOf('<thead'), html.indexOf('</thead>'));
   // Filtr odsiewa sam znacznik <thead>, ktory tez zaczyna sie od "<th".
-  const naglowki = thead
-    .split('<th')
-    .filter((k) => k.startsWith(' ') || k.startsWith('>'))
-    .map((k) => {
-      const kolumna = /data-kolumna="([^"]+)"/.exec(k);
-      if (kolumna) return kolumna[1];
-      const tekst = />([^<]*)</.exec(k);
-      const opis = tekst ? tekst[1].trim() : '';
-      return opis ? '(' + opis + ')' : '(akcje)';
-    });
+  const komorkiNaglowka = thead.split('<th').filter((k) => k.startsWith(' ') || k.startsWith('>'));
+  const naglowki = komorkiNaglowka.map((k) => {
+    const kolumna = /data-kolumna="([^"]+)"/.exec(k);
+    if (kolumna) return kolumna[1];
+    const tekst = />([^<]*)</.exec(k);
+    const opis = tekst ? tekst[1].trim() : '';
+    return opis ? '(' + opis + ')' : '(akcje)';
+  });
 
-  const js = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', 'dziennik.js'), 'utf8');
-  const poczatek = js.indexOf('const KOLUMNY = [');
-  const blok = js.slice(poczatek, js.indexOf('];', poczatek));
-  const pola = [...blok.matchAll(/pole: '([^']+)'/g)].map((m) => m[1]);
-  const przedRefleksjami = /const POLE_PRZED_REFLEKSJAMI = '([^']+)'/.exec(js);
+  const pola = polaDziennika.KOLUMNY.map((k) => k.pole);
+  const przedRefleksjami = polaDziennika.POLE_PRZED_REFLEKSJAMI;
 
   sprawdz(
-    'POLE_PRZED_REFLEKSJAMI istnieje i wskazuje pole z KOLUMNY',
-    przedRefleksjami !== null && pola.includes(przedRefleksjami[1]),
-    String(przedRefleksjami && przedRefleksjami[1])
+    'POLE_PRZED_REFLEKSJAMI wskazuje pole z KOLUMNY',
+    pola.includes(przedRefleksjami),
+    String(przedRefleksjami)
   );
 
+  // Kolejnosc budowania wiersza w dziennik.js: id, pola (z licznikiem za refleksjami), akcje.
   const komorki = ['id'];
   for (const pole of pola) {
     komorki.push(pole);
-    if (przedRefleksjami && pole === przedRefleksjami[1]) komorki.push('(Reflections)');
+    if (pole === przedRefleksjami) komorki.push('(Reflections)');
   }
   komorki.push('(akcje)');
 
   sprawdzListe('kolejnosc komorek wiersza zgadza sie z naglowkami', komorki, naglowki);
+
+  /*
+    PODPISY: karta dnia bierze je z KOLUMNY, tabela z HTML-a. Porownujemy pary
+    pole -> podpis w kolejnosci naglowkow, wiec rozjazd tekstu albo zamiana
+    dwoch podpisow miejscami tez oblewa.
+  */
+  const podpisyNaglowkow = komorkiNaglowka
+    .filter((k) => /data-kolumna="([^"]+)"/.test(k) && !/data-kolumna="id"/.test(k))
+    .map((k) => `${/data-kolumna="([^"]+)"/.exec(k)[1]}=${k.slice(k.indexOf('>') + 1).replace(/<[\s\S]*$/, '').trim()}`);
+  sprawdzListe(
+    'podpisy pol w KOLUMNY zgadzaja sie z naglowkami tabeli (kolejnosc i tekst)',
+    polaDziennika.KOLUMNY.map((k) => `${k.pole}=${k.etykieta}`),
+    podpisyNaglowkow
+  );
+
+  /*
+    JEDNA LISTA POL. dziennik.js nie moze miec wlasnej kopii KOLUMNY - wtedy
+    tabela i karta znow mialyby dwa zrodla. A strona musi zaladowac modul pol
+    PRZED skryptem dziennika, inaczej `polaDziennika` jest niezdefiniowane.
+  */
+  const js = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', 'dziennik.js'), 'utf8');
+  sprawdz('dziennik.js nie ma wlasnej listy KOLUMNY', !/const KOLUMNY\s*=\s*\[/.test(js));
+  sprawdz('dziennik.js bierze KOLUMNY z polaDziennika', /=\s*polaDziennika;/.test(js) && /KOLUMNY/.test(js));
+  /*
+    Karta: sprawdzamy CIALO funkcji, ktora ja buduje, a nie caly plik - nazwa
+    ukladKarty() wystepuje tez gdzie indziej (licznik "More"), wiec karta
+    zbudowana wprost z KOLUMNY przeszlaby kontrole szukajaca w calym pliku
+    (tak bylo: wykryte celowym zepsuciem). Kolejnosc pol w gotowym DOM-ie
+    sprawdza pomiar w przegladarce przy kazdym etapie.
+  */
+  const poczatekKarty = js.indexOf('function renderujKarte(');
+  const cialoKarty = poczatekKarty < 0 ? '' : js.slice(poczatekKarty, js.indexOf('\n  function ', poczatekKarty + 1));
+  sprawdz(
+    'renderujKarte() przechodzi po sekcjach polaDziennika.ukladKarty()',
+    /for \(const \{ sekcja, kolumny \} of polaDziennika\.ukladKarty\(\)\)/.test(cialoKarty)
+  );
+  sprawdz('renderujKarte() nie siega po KOLUMNY z pominieciem ukladu karty', cialoKarty !== '' && !/\bKOLUMNY\b/.test(cialoKarty));
+  const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
+  sprawdz(
+    'dziennik.html laduje pola-dziennika.js przed dziennik.js',
+    skrypty.includes('pola-dziennika.js') && skrypty.indexOf('pola-dziennika.js') < skrypty.indexOf('dziennik.js'),
+    skrypty.join(', ')
+  );
+}
+
+/*
+  Karta dnia (telefon): uklad pol i reguly bez DOM.
+
+  Karta i tabela to dwa widoki tych samych pol. Karta dzieli KOLUMNY na dwie
+  sekcje ("od razu" i "More fields") - sprawdzamy, ze w kazdej kolejnosc jest
+  ta z tabeli i ze kazde pole jest na karcie DOKLADNIE raz. Liczba pol by nie
+  wystarczyla: zamiana dwoch pol miejscami albo pole dwa razy zamiast innego
+  zachowuja liczbe.
+*/
+async function testujKarteDnia(reguly) {
+  sekcja('DZIENNIK: KARTA DNIA');
+
+  const { polaDziennika: p } = reguly;
+  const pola = p.KOLUMNY.map((k) => k.pole);
+  const uklad = p.ukladKarty();
+  const [podstawowe, wiecej] = uklad;
+
+  sprawdzListe('karta ma dwie sekcje: podstawowe i wiecej', uklad.map((s) => s.sekcja), ['podstawowe', 'wiecej']);
+  sprawdzListe(
+    'sekcja podstawowa: pola z PODSTAWOWE w kolejnosci tabeli',
+    podstawowe.kolumny.map((k) => k.pole),
+    pola.filter((x) => p.PODSTAWOWE.includes(x))
+  );
+  sprawdzListe(
+    'sekcja More: pozostale pola w kolejnosci tabeli',
+    wiecej.kolumny.map((k) => k.pole),
+    pola.filter((x) => !p.PODSTAWOWE.includes(x))
+  );
+  sprawdzListe(
+    'kazde pole tabeli jest na karcie dokladnie raz',
+    uklad.flatMap((s) => s.kolumny.map((k) => k.pole)).sort(),
+    [...pola].sort()
+  );
+  sprawdzListe('kazde pole z PODSTAWOWE istnieje w KOLUMNY', p.PODSTAWOWE.filter((x) => !pola.includes(x)), []);
+  sprawdz(
+    'karta dostaje TE SAME obiekty kolumn co tabela (typ, zakres, podpis)',
+    uklad.every((s) => s.kolumny.every((k) => p.KOLUMNY.includes(k)))
+  );
+
+  // --- przelacz: zaznaczanie nawykow i slow ---
+  sprawdzListe('zaznaczenie dopisuje na koncu', p.przelacz(['B', 'A'], 'C', true), ['B', 'A', 'C']);
+  sprawdzListe('kolejnosc istniejacych nazw zostaje', p.przelacz(['C', 'A', 'B'], 'A', false), ['C', 'B']);
+  sprawdzListe('ponowne zaznaczenie nie dubluje', p.przelacz(['A'], 'A', true), ['A']);
+  sprawdzListe(
+    'nazwa spoza slownika zostaje przy zmianie innej',
+    p.przelacz(['Untitled', 'A'], 'B', true),
+    ['Untitled', 'A', 'B']
+  );
+  const wejscie = ['A', 'B'];
+  p.przelacz(wejscie, 'C', true);
+  sprawdzListe('przelacz nie zmienia listy wejsciowej', wejscie, ['A', 'B']);
+  sprawdzListe('tokeny: przecinki i spacje', p.tokeny(' A,  B ,,C '), ['A', 'B', 'C']);
+  sprawdzListe('tokeny: puste i null', [p.tokeny(''), p.tokeny(null)], [[], []]);
+
+  // --- wpisDnia: ktory wpis pokazuje karta ---
+  const lista = [
+    { id: 3, data: '2026-12-10' },
+    { id: 9, data: '2026-12-11' },
+    { id: 5, data: '2026-12-11' },
+    { id: 7, data: '2026-12-11' },
+  ];
+  const dzien = p.wpisDnia(lista, '2026-12-11');
+  sprawdz('kilka wpisow z jednego dnia: karta pokazuje najnowszy (najwyzsze id)', dzien.wpis && dzien.wpis.id === 9);
+  sprawdzListe('pozostale wpisy tego dnia sa wymienione', dzien.inne, [7, 5]);
+  const pusty = p.wpisDnia(lista, '2026-12-12');
+  sprawdz('dzien bez wpisu: brak wpisu, brak innych', pusty.wpis === null && pusty.inne.length === 0);
 }
 
 async function testujDatyCalodzienne(reguly) {
@@ -3962,7 +4071,8 @@ async function main() {
     await testujNoweStatystyki(reguly);
     await testujKolumneXp(reguly);
     await testujAtrybuty();
-    await testujKolejnoscKolumnDziennika();
+    await testujKolejnoscKolumnDziennika(reguly);
+    await testujKarteDnia(reguly);
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
     await testujDomyslneOgraniczenie(reguly);

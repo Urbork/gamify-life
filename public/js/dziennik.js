@@ -1,5 +1,11 @@
 /*
-  Widok tabeli dziennika: renderowanie, sortowanie, edycja inline, eksport CSV.
+  Dziennik: tabela (sortowanie, filtry, edycja inline, eksport CSV) i karta jednego
+  dnia (na telefonie). Lista pol i ich kolejnosc: public/js/pola-dziennika.js.
+
+  OBA WIDOKI ZAPISUJA TA SAMA DROGA: kazda kontrolka - w komorce tabeli czy na
+  karcie - wola zapiszPole(id, pole, wartosc), a po odpowiedzi serwera oba widoki
+  odswieza ta sama funkcja ustawWartoscPola(). Dzieki temu zmiana na karcie od razu
+  widac w tabeli i odwrotnie, a nieudany zapis cofa pole w obu miejscach.
 
   Ten sam wzorzec co public/js/zadania.js:
   - `wpisy` to lokalna kopia bazy (Map: id -> rekord), pobierana raz przy starcie;
@@ -164,40 +170,11 @@
   // ==========================================================================
 
   /*
-    Jedno miejsce opisujace wszystkie kolumny: typ kontrolki, klasa CSS i zakres.
-    Z tego powstaja i wiersze tabeli, i kolumny eksportu CSV - dzieki temu
-    dodanie pola do dziennika to jeden wpis tutaj plus migracja i whitelist w routes.
-
-    Kolejnosc MUSI sie zgadzac z naglowkami w public/dziennik.html.
+    Lista pol (typ kontrolki, klasa CSS, zakres, podpis) i kolumna, za ktora stoi
+    licznik refleksji, siedza w public/js/pola-dziennika.js - wspolnie dla tabeli,
+    karty dnia i eksportu CSV. Tu NIE MA drugiej kopii (pilnuje tego smoke test).
   */
-  const KOLUMNY = [
-    { pole: 'data', typ: 'data', klasa: 'kol-dzien' },
-    { pole: 'pobudka', typ: 'godzina', klasa: 'kol-godzina' },
-    { pole: 'godziny_snu', typ: 'liczba', klasa: 'kol-ocena', min: 0, max: 24, krok: 0.5 },
-    { pole: 'jakosc_snu', typ: 'ocena', klasa: 'kol-ocena', min: 1, max: 5 },
-    // Spokoj ma skale od 0 (0 = skrajny stres, 5 = pelny spokoj) - reszta ocen ma 1-5.
-    { pole: 'stres', typ: 'ocena', klasa: 'kol-ocena', min: 0, max: 5 },
-    { pole: 'nastroj', typ: 'ocena', klasa: 'kol-ocena', min: 1, max: 5 },
-    { pole: 'intencjonalnosc', typ: 'ocena', klasa: 'kol-ocena', min: 1, max: 5 },
-    { pole: 'trzy_slowa', typ: 'wybor', klasa: 'kol-tekst' },
-    { pole: 'nawyki', typ: 'wybor', klasa: 'kol-tekst-szeroki' },
-    { pole: 'wdziecznosc', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'bledy', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'rozmowa', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'co_poszlo_dobrze', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'jutro_wazne', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'do_przemyslenia', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'sniadanie', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'obiad', typ: 'tekst', klasa: 'kol-tekst' },
-    { pole: 'kolacja', typ: 'tekst', klasa: 'kol-tekst' },
-  ];
-
-  /*
-    Za tym polem wstawiamy kolumne wyliczana "Refleksje" (licznik x/6). Nie jest
-    czescia KOLUMNY, bo KOLUMNY sluzy TAKZE eksportowi CSV, a licznika nie
-    eksportujemy - da sie go odtworzyc z samych pol refleksyjnych.
-  */
-  const POLE_PRZED_REFLEKSJAMI = 'do_przemyslenia';
+  const { KOLUMNY, POLE_PRZED_REFLEKSJAMI } = polaDziennika;
 
   // ==========================================================================
   // Filtrowanie
@@ -290,11 +267,54 @@
     return td;
   }
 
+  /*
+    WSPOLNE KONTROLKI - tworza je te same funkcje dla tabeli i dla karty dnia.
+
+    Kazda kontrolka zapisuje przez zapiszPole(), a jej "pojemnik" (komorka tabeli
+    albo pole karty) ma data-pole i data-rodzaj. Po tym ustawWartoscPola() wie,
+    jak wpisac do niego wartosc po zapisie albo cofnac ja po bledzie - jedna
+    funkcja dla obu widokow, wiec nie moga sie rozjechac.
+
+    data-rodzaj:
+      kontrolka  - <input>/<select>/<textarea> w srodku pojemnika
+      tekst      - sam pojemnik jest edytowalny (contenteditable, tylko tabela)
+      wybor      - nawyki/slowa: plakietki, wartosc w data-wartosc
+      oceny      - rzad przyciskow oceny (karta), wartosc w data-wartosc
+  */
+
+  /** Pole daty, godziny albo liczby. */
+  function utworzInput(w, kolumna) {
+    const input = document.createElement('input');
+    input.type = { data: 'date', godzina: 'time', liczba: 'number' }[kolumna.typ];
+    if (kolumna.min !== undefined) input.min = kolumna.min;
+    if (kolumna.max !== undefined) input.max = kolumna.max;
+    if (kolumna.krok !== undefined) input.step = kolumna.krok;
+    // Klawiatura z przecinkiem/kropka na telefonie (godziny snu bywaja polowkowe).
+    if (kolumna.typ === 'liczba') input.inputMode = 'decimal';
+    input.value = w[kolumna.pole] ?? '';
+    input.addEventListener('change', () => zapiszPole(w.id, kolumna.pole, input.value));
+    return input;
+  }
+
+  /**
+   * Opcje oceny: { wartosc, emoji, opis } rosnaco. Wspolne dla listy rozwijanej
+   * w tabeli i rzedu przyciskow na karcie - opisy przychodza z /api/slowniki
+   * (config/mapowanie-ocen.js). Zapasowo gole liczby z zakresu kolumny.
+   */
+  function opcjeOceny(kolumna) {
+    const opisy = (slowniki.oceny && slowniki.oceny[kolumna.pole]) || null;
+    if (opisy) return [...opisy].sort((a, b) => a.wartosc - b.wartosc);
+    const liczby = [];
+    for (let i = kolumna.min; i <= kolumna.max; i++) liczby.push({ wartosc: i, emoji: '', opis: '' });
+    return liczby;
+  }
+
   /** Komorka tekstowa (contenteditable). Zapis przy opuszczeniu pola. */
   function komorkaTekst(w, kolumna) {
     const td = document.createElement('td');
     td.className = kolumna.klasa;
     td.dataset.pole = kolumna.pole;
+    td.dataset.rodzaj = 'tekst';
     td.contentEditable = 'true';
     // textContent, nie innerHTML - tresc od uzytkownika nigdy nie jest HTML-em.
     td.textContent = w[kolumna.pole] ?? '';
@@ -304,7 +324,7 @@
       const rekord = wpisy.get(w.id);
       if (!rekord) return;
       if (nowa === (rekord[kolumna.pole] ?? '')) return;
-      zapisz(td.closest('tr'), kolumna.pole, nowa);
+      zapiszPole(w.id, kolumna.pole, nowa);
     });
 
     td.addEventListener('keydown', (e) => {
@@ -323,21 +343,12 @@
   }
 
   /** Komorka z kontrolka (data / godzina / liczba). */
-  function komorkaInput(w, kolumna, typInput) {
+  function komorkaInput(w, kolumna) {
     const td = document.createElement('td');
     td.className = kolumna.klasa;
     td.dataset.pole = kolumna.pole;
-
-    const input = document.createElement('input');
-    input.type = typInput;
-    if (kolumna.min !== undefined) input.min = kolumna.min;
-    if (kolumna.max !== undefined) input.max = kolumna.max;
-    if (kolumna.krok !== undefined) input.step = kolumna.krok;
-    input.value = w[kolumna.pole] ?? '';
-
-    input.addEventListener('change', () => zapisz(td.closest('tr'), kolumna.pole, input.value));
-
-    td.appendChild(input);
+    td.dataset.rodzaj = 'kontrolka';
+    td.appendChild(utworzInput(w, kolumna));
     return td;
   }
 
@@ -346,7 +357,7 @@
    *
    * ZAPISYWANA WARTOSC TO NADAL SAMA LICZBA. Emoji i opis sa wylacznie etykieta
    * opcji; kolumny w bazie zostaja INTEGER-ami, wiec statystyki i sortowanie
-   * dzialaja bez zmian. Opisy przychodza z /api/slowniki (config/mapowanie-ocen.js).
+   * dzialaja bez zmian.
    *
    * Przy Spokoju opis slowny jest szczegolnie potrzebny, bo jako jedyna ocena
    * zaczyna sie od 0, a nie od 1 - sama cyfra nie mowi, gdzie jest dno skali.
@@ -355,19 +366,15 @@
     const td = document.createElement('td');
     td.className = kolumna.klasa;
     td.dataset.pole = kolumna.pole;
+    td.dataset.rodzaj = 'kontrolka';
 
     const select = document.createElement('select');
     select.className = 'plakietka';
     select.appendChild(new Option('', '')); // brak oceny jest dozwolony, nie wymuszamy wyboru
 
-    const opisy = (slowniki.oceny && slowniki.oceny[kolumna.pole]) || null;
-    if (opisy) {
-      for (const o of opisy) {
-        select.appendChild(new Option(`${o.wartosc} ${o.emoji} ${o.opis}`, o.wartosc));
-      }
-    } else {
-      // Zapasowo gole liczby - gdyby mapowanie nie doszlo, komorka ma dalej dzialac.
-      for (let i = kolumna.min; i <= kolumna.max; i++) select.appendChild(new Option(i, i));
+    // Lista rozwijana zostaje w dotychczasowej kolejnosci (od najlepszej), stad reverse.
+    for (const o of [...opcjeOceny(kolumna)].reverse()) {
+      select.appendChild(new Option(o.opis ? `${o.wartosc} ${o.emoji} ${o.opis}` : String(o.wartosc), o.wartosc));
     }
 
     // ?? zamiast || - ocena 0 (stres "bardzo wysoki") jest w JS falszywa.
@@ -380,7 +387,7 @@
     }
 
     select.value = wartosc;
-    select.addEventListener('change', () => zapisz(td.closest('tr'), kolumna.pole, select.value));
+    select.addEventListener('change', () => zapiszPole(w.id, kolumna.pole, select.value));
 
     td.appendChild(select);
     return td;
@@ -399,6 +406,7 @@
     const td = document.createElement('td');
     td.className = kolumna.klasa + ' komorka-wyboru';
     td.dataset.pole = kolumna.pole;
+    td.dataset.rodzaj = 'wybor';
     td.tabIndex = 0; // dostepna z klawiatury
     td.title = opcje.podpowiedzKomorki;
     ustawTrescKomorkiWyboru(td, w[kolumna.pole] ?? '', kolumna.pole);
@@ -419,22 +427,14 @@
     Zawartosc komorki wyboru. Dla slow rysujemy kolorowe plakietki, dla nawykow
     zwykly tekst.
 
-    UWAGA: reszta kodu czyta biezaca wartosc z td.textContent (patrz zapiszWartosci
-    i zbudujListeWyboru). Plakietki sa elementami, ale ich textContent sklada sie
-    z powrotem w ten sam ciag "A, B, C" - dlatego separator jest czescia tresci,
-    a emoji NIE (siedzi w osobnym wezle tekstowym wewnatrz plakietki).
-
-    To jest kruche i celowo opisane: gdyby emoji trafilo do textContent, zapis
-    wpisalby je do bazy i wrocilibysmy do stanu sprzed migracji 10. Pilnuje tego
-    asercja w test/smoke.js.
+    UWAGA: emoji NIE MOZE trafic do zapisywanej wartosci. Plakietki zawieraja emoji,
+    wiec textContent komorki to "🎨 Creative, …" - odczyt stamtad zapisalby emoji
+    z powrotem do bazy i cofnal migracje 10. Pilnuje tego asercja w test/smoke.js.
   */
   function ustawTrescKomorkiWyboru(td, wartosc, pole) {
     /*
       SUROWA WARTOSC TRZYMAMY W data-wartosc, nie w textContent.
-
-      Plakietki slow zawieraja emoji, wiec textContent komorki to "🎨 Creative, …" -
-      odczyt stamtad zapisalby emoji z powrotem do bazy i cofnal migracje 10.
-      Dlatego kazdy odczyt biezacej wartosci idzie przez ten atrybut.
+      Kazdy odczyt biezacej wartosci idzie przez ten atrybut.
     */
     td.dataset.wartosc = wartosc;
 
@@ -472,17 +472,371 @@
   function komorkaDla(w, kolumna) {
     switch (kolumna.typ) {
       case 'data':
-        return komorkaInput(w, kolumna, 'date');
       case 'godzina':
-        return komorkaInput(w, kolumna, 'time');
       case 'liczba':
-        return komorkaInput(w, kolumna, 'number');
+        return komorkaInput(w, kolumna);
       case 'ocena':
         return komorkaOcena(w, kolumna);
       case 'wybor':
         return komorkaWyboru(w, kolumna);
       default:
         return komorkaTekst(w, kolumna);
+    }
+  }
+
+  /**
+   * Wpisuje wartosc z danych do pojemnika pola - w tabeli i na karcie.
+   *
+   * Pola, w ktorym ktos wlasnie pisze, nie ruszamy (pomin = true): odpowiedz
+   * serwera na zapis INNEGO pola nie moze nadpisac tekstu w trakcie wpisywania.
+   * Przyciski (oceny, plakietki) aktualizujemy zawsze - fokus zostaje na nich
+   * po dotknieciu, a stan "wcisniety" musi odpowiadac danym.
+   */
+  function ustawWartoscPola(pojemnik, wartosc, pomin = true) {
+    const pole = pojemnik.dataset.pole;
+    const aktywny = document.activeElement;
+
+    switch (pojemnik.dataset.rodzaj) {
+      case 'wybor':
+        if (pojemnik.classList.contains('komorka-wyboru')) ustawTrescKomorkiWyboru(pojemnik, wartosc, pole);
+        else ustawPlakietkiKarty(pojemnik, wartosc);
+        return;
+      case 'oceny':
+        ustawPrzyciskiOceny(pojemnik, wartosc);
+        return;
+      case 'tekst':
+        if (pomin && pojemnik === aktywny) return;
+        pojemnik.textContent = wartosc;
+        return;
+      default: {
+        const kontrolka = pojemnik.querySelector('select, input, textarea');
+        if (!kontrolka || (pomin && kontrolka === aktywny)) return;
+        kontrolka.value = wartosc;
+      }
+    }
+  }
+
+  // ==========================================================================
+  // Karta dnia (telefon)
+  // ==========================================================================
+
+  /*
+    Jeden wpis od gory do dolu: najczesciej wypelniane pola od razu, reszta pod
+    "More fields". Pola i ich kolejnosc z polaDziennika.ukladKarty() - ta sama
+    lista co kolumny tabeli. Na komputerze karta jest ukryta (CSS).
+  */
+  const elKarta = document.getElementById('karta-dnia');
+  const elKartaTytul = document.getElementById('karta-tytul');
+  const elKartaTresc = document.getElementById('karta-tresc');
+  const elKartaPoprzedni = document.getElementById('karta-poprzedni');
+  const elKartaNastepny = document.getElementById('karta-nastepny');
+
+  // Dzien pokazywany na karcie ('YYYY-MM-DD') i id pokazanego wpisu (null = brak wpisu).
+  let kartaData = null;
+  let kartaId = null;
+
+  /** "Today", "Yesterday" albo "Mon 10 Dec". Data jako poludnie, zeby strefa czasu nie przesunela dnia. */
+  function opisDnia(data) {
+    if (data === dzisiajSerwera) return 'Today';
+    if (dzisiajSerwera && data === filtrDat.dataPlusDni(dzisiajSerwera, -1)) return 'Yesterday';
+    return new Date(data + 'T12:00:00').toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: data.slice(0, 4) === String(dzisiajSerwera || '').slice(0, 4) ? undefined : 'numeric',
+    });
+  }
+
+  /** Rzad przyciskow oceny: dotkniecie wybiera, ponowne dotkniecie wybranej czysci. */
+  function przyciskiOceny(w, kolumna) {
+    const rzad = document.createElement('div');
+    rzad.className = 'oceny-przyciski';
+    rzad.setAttribute('role', 'group');
+    rzad.setAttribute('aria-label', kolumna.etykieta);
+
+    for (const o of opcjeOceny(kolumna)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.wartosc = o.wartosc;
+      btn.title = o.opis ? `${o.wartosc} — ${o.opis}` : String(o.wartosc);
+      btn.setAttribute('aria-label', btn.title);
+      const emoji = document.createElement('span');
+      emoji.className = 'ocena-emoji';
+      emoji.textContent = o.emoji || o.wartosc;
+      const liczba = document.createElement('span');
+      liczba.className = 'ocena-liczba';
+      liczba.textContent = o.wartosc;
+      btn.append(emoji, liczba);
+
+      btn.addEventListener('click', () => {
+        const pojemnik = btn.closest('[data-pole]');
+        const nowa = pojemnik.dataset.wartosc === String(o.wartosc) ? '' : String(o.wartosc);
+        // Od razu pokazujemy wybor; blad zapisu cofnie go przez ustawWartoscPola.
+        ustawPrzyciskiOceny(pojemnik, nowa);
+        zapiszPole(w.id, kolumna.pole, nowa);
+      });
+      rzad.appendChild(btn);
+    }
+    return rzad;
+  }
+
+  function ustawPrzyciskiOceny(pojemnik, wartosc) {
+    const tekst = String(wartosc ?? '');
+    pojemnik.dataset.wartosc = tekst;
+    for (const btn of pojemnik.querySelectorAll('.oceny-przyciski button')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.wartosc === tekst));
+    }
+    // Opis wybranej oceny pod przyciskami - sama emotka nie mowi, gdzie jest skala.
+    const opis = pojemnik.querySelector('.opis-oceny');
+    if (opis) {
+      const kolumna = KOLUMNY.find((k) => k.pole === pojemnik.dataset.pole);
+      const o = opcjeOceny(kolumna).find((x) => String(x.wartosc) === tekst);
+      opis.textContent = tekst === '' ? 'not set' : o && o.opis ? `${o.wartosc} · ${o.opis}` : tekst;
+    }
+  }
+
+  /** Plakietki pola wyboru na karcie: caly slownik plus nazwy spoza niego obecne we wpisie. */
+  function ustawPlakietkiKarty(pojemnik, wartosc) {
+    const pole = pojemnik.dataset.pole;
+    pojemnik.dataset.wartosc = wartosc;
+    const obecne = tokenyNawykow(wartosc);
+    const wSlowniku = new Set(slownikiWyboru[pole].map((n) => n.nazwa));
+    const nazwy = [...slownikiWyboru[pole].map((n) => n.nazwa), ...obecne.filter((n) => !wSlowniku.has(n))];
+
+    const lista = pojemnik.querySelector('.plakietki-wyboru');
+
+    /*
+      Ta sama lista nazw (zwykle: dotkniecie plakietki) - zmieniamy tylko stan
+      "wcisniety". Przebudowa przyciskow przy kazdym dotknieciu gubilaby fokus,
+      a dotkniecie trafiajace w chwili przebudowy w przycisk juz usuniety - przepadaloby.
+    */
+    const istniejace = [...lista.children];
+    if (istniejace.length === nazwy.length && istniejace.every((btn, i) => btn.dataset.nazwa === nazwy[i])) {
+      for (const btn of istniejace) btn.setAttribute('aria-pressed', String(obecne.includes(btn.dataset.nazwa)));
+      return;
+    }
+
+    lista.replaceChildren(
+      ...nazwy.map((nazwa) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'plakietka-wyboru';
+        btn.dataset.nazwa = nazwa;
+        btn.setAttribute('aria-pressed', String(obecne.includes(nazwa)));
+        btn.appendChild(etykietaWartosci(pole, nazwa));
+        if (!wSlowniku.has(nazwa)) btn.title = 'Not on the list any more — tap to remove it from this entry';
+        btn.addEventListener('click', () => {
+          const teraz = tokenyNawykow(pojemnik.dataset.wartosc);
+          const nowe = polaDziennika.przelacz(teraz, nazwa, !teraz.includes(nazwa));
+          // Wartosc ustawiamy od razu, zeby kilka szybkich dotkniec liczylo sie
+          // od siebie nawzajem, a nie od stanu sprzed odpowiedzi serwera.
+          ustawPlakietkiKarty(pojemnik, nowe.join(', '));
+          zapiszPole(Number(pojemnik.closest('[data-id]').dataset.id), pole, nowe.join(', '));
+        });
+        return btn;
+      })
+    );
+  }
+
+  /** Pole karty: podpis + kontrolka. Pojemnik ma data-pole i data-rodzaj jak komorka tabeli. */
+  function poleKarty(w, kolumna) {
+    const pojemnik = document.createElement('div');
+    pojemnik.className = 'pole-karty';
+    pojemnik.dataset.pole = kolumna.pole;
+
+    const podpis = document.createElement('span');
+    podpis.className = 'etykieta-pola';
+    podpis.textContent = kolumna.etykieta;
+    pojemnik.appendChild(podpis);
+
+    if (kolumna.typ === 'ocena') {
+      pojemnik.dataset.rodzaj = 'oceny';
+      const opis = document.createElement('span');
+      opis.className = 'opis-oceny';
+      podpis.append(' ', opis);
+      pojemnik.appendChild(przyciskiOceny(w, kolumna));
+      ustawPrzyciskiOceny(pojemnik, w[kolumna.pole] ?? '');
+      return pojemnik;
+    }
+
+    if (kolumna.typ === 'wybor') {
+      pojemnik.dataset.rodzaj = 'wybor';
+      const lista = document.createElement('div');
+      lista.className = 'plakietki-wyboru';
+      // Edycja slownika (dodanie, zmiana nazwy, usuniecie) - ten sam panel co w tabeli.
+      const edytuj = document.createElement('button');
+      edytuj.type = 'button';
+      edytuj.className = 'otworz-liste';
+      edytuj.textContent = 'Edit list…';
+      edytuj.addEventListener('click', () => otworzPanelWyboru(pojemnik));
+      pojemnik.append(lista, edytuj);
+      ustawPlakietkiKarty(pojemnik, w[kolumna.pole] ?? '');
+      return pojemnik;
+    }
+
+    pojemnik.dataset.rodzaj = 'kontrolka';
+    const etykieta = document.createElement('label');
+    // Podpis klikalny: dotkniecie przenosi do pola (label obejmuje kontrolke).
+    pojemnik.replaceChildren(etykieta);
+    etykieta.appendChild(podpis);
+
+    if (kolumna.typ === 'tekst') {
+      const pole = document.createElement('textarea');
+      pole.rows = 2;
+      pole.value = w[kolumna.pole] ?? '';
+      // Jak w tabeli: Enter konczy edycje (wartosci nie maja lamania linii), Escape cofa.
+      pole.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          pole.blur();
+        }
+        if (e.key === 'Escape') {
+          const rekord = wpisy.get(w.id);
+          pole.value = rekord ? rekord[kolumna.pole] ?? '' : '';
+          pole.blur();
+        }
+      });
+      pole.addEventListener('change', () => {
+        const nowa = pole.value.trim();
+        const rekord = wpisy.get(w.id);
+        if (!rekord || nowa === (rekord[kolumna.pole] ?? '')) return;
+        zapiszPole(w.id, kolumna.pole, nowa);
+      });
+      etykieta.appendChild(pole);
+    } else {
+      etykieta.appendChild(utworzInput(w, kolumna));
+    }
+    return pojemnik;
+  }
+
+  function przyciskUtworzenia(data) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'przycisk-glowny';
+    btn.textContent = data === dzisiajSerwera ? "+ Start today's entry" : '+ Create an entry for this day';
+    btn.addEventListener('click', () => utworzWpisDnia(data));
+    return btn;
+  }
+
+  /** Przebudowa karty od zera - po zmianie dnia, dodaniu albo usunieciu wpisu. */
+  function renderujKarte() {
+    if (!elKarta || !kartaData) return;
+
+    elKartaTytul.textContent = opisDnia(kartaData);
+    elKartaTytul.title = kartaData;
+    // W przyszlosc nie ma po co isc - dziennik opisuje przeszlosc.
+    elKartaNastepny.disabled = Boolean(dzisiajSerwera) && kartaData >= dzisiajSerwera;
+
+    const { wpis, inne } = polaDziennika.wpisDnia([...wpisy.values()], kartaData);
+    kartaId = wpis ? wpis.id : null;
+    elKarta.toggleAttribute('data-brak-wpisu', !wpis);
+
+    if (!wpis) {
+      const brak = document.createElement('p');
+      brak.className = 'brak-danych';
+      brak.textContent = 'No entry for this day yet.';
+      elKartaTresc.replaceChildren(brak, przyciskUtworzenia(kartaData));
+      return;
+    }
+
+    const wpisEl = document.createElement('div');
+    wpisEl.className = 'wpis-karty';
+    wpisEl.dataset.id = wpis.id;
+
+    if (inne.length > 0) {
+      const uwaga = document.createElement('p');
+      uwaga.className = 'uwaga-karty';
+      uwaga.textContent =
+        `This day has more than one entry. Shown: #${wpis.id} (the newest). ` +
+        `Others: ${inne.map((id) => '#' + id).join(', ')} — see the table below.`;
+      wpisEl.appendChild(uwaga);
+    }
+
+    for (const { sekcja, kolumny } of polaDziennika.ukladKarty()) {
+      const pola = kolumny.map((k) => poleKarty(wpis, k));
+      if (sekcja === 'podstawowe') {
+        wpisEl.append(...pola);
+        continue;
+      }
+      const wiecej = document.createElement('details');
+      wiecej.className = 'wiecej-pol';
+      const naglowek = document.createElement('summary');
+      wiecej.append(naglowek, ...pola);
+      wpisEl.appendChild(wiecej);
+    }
+
+    elKartaTresc.replaceChildren(wpisEl);
+    odswiezLicznikWiecej();
+  }
+
+  /*
+    "More fields · 3 of 10 filled" - zwiniete pola nie moga udawac, ze sa puste.
+    Data sie nie liczy: jest zawsze wypelniona i widac ja w naglowku karty.
+  */
+  function odswiezLicznikWiecej() {
+    const naglowek = elKartaTresc.querySelector('.wiecej-pol > summary');
+    const w = kartaId !== null ? wpisy.get(kartaId) : null;
+    if (!naglowek || !w) return;
+    const kolumny = polaDziennika
+      .ukladKarty()
+      .find((s) => s.sekcja === 'wiecej')
+      .kolumny.filter((k) => k.pole !== 'data');
+    const ile = kolumny.filter((k) => String(w[k.pole] ?? '').trim() !== '').length;
+    naglowek.textContent = `More fields · ${ile} of ${kolumny.length} filled`;
+  }
+
+  /** Synchronizacja karty z danymi bez przebudowy (fokus i wpisywany tekst zostaja). */
+  function zaktualizujKarte() {
+    if (!elKarta || !kartaData) return;
+    const w = kartaId !== null ? wpisy.get(kartaId) : null;
+
+    // Wpis zmienil dzien (edycja daty) - karta idzie za nim: nowy naglowek, strzalki, uwagi.
+    if (w && w.data !== kartaData) {
+      kartaData = w.data;
+      renderujKarte();
+      return;
+    }
+    // Wpis zniknal albo na ten dzien pojawil sie nowszy - tez przebudowa.
+    const { wpis } = polaDziennika.wpisDnia([...wpisy.values()], kartaData);
+    if (!w || !wpis || wpis.id !== kartaId) {
+      renderujKarte();
+      return;
+    }
+
+    for (const pojemnik of elKartaTresc.querySelectorAll('[data-pole]')) {
+      ustawWartoscPola(pojemnik, w[pojemnik.dataset.pole] ?? '');
+    }
+    elKartaTytul.textContent = opisDnia(kartaData);
+    odswiezLicznikWiecej();
+  }
+
+  function przejdzDoDnia(data) {
+    kartaData = data;
+    renderujKarte();
+  }
+
+  /*
+    Nowy wpis z karty. Serwer nadaje nowemu wpisowi dzisiejsza date (POST bez
+    parametrow), wiec dla innego dnia od razu poprawiamy date PATCH-em - te same
+    dwa wywolania API, ktorych uzywa tabela (dodanie, edycja daty).
+  */
+  async function utworzWpisDnia(data) {
+    try {
+      let nowy = await api.post('/api/dziennik');
+      wpisy.set(nowy.id, nowy);
+      if (nowy.data !== data) {
+        nowy = await api.patch(`/api/dziennik/${nowy.id}`, { data });
+        wpisy.set(nowy.id, nowy);
+      }
+      kartaData = data;
+      renderuj();
+      renderujKarte();
+      pokazStatus('entry created', 'ok');
+    } catch (e) {
+      pokazStatus(e.message, 'blad');
+      // Gdyby udal sie tylko POST, wpis z dzisiejsza data jest juz w bazie - pokazujemy go.
+      renderuj();
+      renderujKarte();
     }
   }
 
@@ -649,16 +1003,7 @@
     if (!w) return;
 
     for (const td of tr.querySelectorAll('[data-pole]')) {
-      const kontrolka = td.querySelector('select, input');
-      const element = kontrolka || td;
-      // Pola, w ktorym ktos wlasnie pisze, nie ruszamy.
-      if (element === document.activeElement) continue;
-
-      const wartosc = w[td.dataset.pole] ?? '';
-      if (kontrolka) kontrolka.value = wartosc;
-      else if (td.classList.contains('komorka-wyboru')) {
-        ustawTrescKomorkiWyboru(td, wartosc, td.dataset.pole);
-      } else td.textContent = wartosc;
+      ustawWartoscPola(td, w[td.dataset.pole] ?? '');
     }
 
     // Licznik refleksji zalezy od tresci pol, wiec musi sie przeliczyc po zapisie.
@@ -666,41 +1011,60 @@
     if (tdRefleksje) tdRefleksje.replaceWith(komorkaRefleksji(w));
   }
 
-  function przywrocKomorke(tr, pole) {
-    const w = wpisy.get(Number(tr.dataset.id));
-    const td = tr.querySelector(`[data-pole="${pole}"]`);
-    if (!w || !td) return;
+  /** Po nieudanym zapisie: pole wraca do wartosci z danych - w tabeli i na karcie. */
+  function przywrocPole(id, pole) {
+    const w = wpisy.get(id);
+    if (!w) return;
+    for (const pojemnik of document.querySelectorAll(`[data-id="${id}"] [data-pole="${pole}"]`)) {
+      ustawWartoscPola(pojemnik, w[pole] ?? '', false);
+    }
+  }
 
-    const kontrolka = td.querySelector('select, input');
-    if (kontrolka) kontrolka.value = w[pole] ?? '';
-    else if (td.classList.contains('komorka-wyboru')) {
-      ustawTrescKomorkiWyboru(td, w[pole] ?? '', pole);
-    } else td.textContent = w[pole] ?? '';
+  /** Czerwone oznaczenie nieudanego zapisu - na wierszu i na karcie tego wpisu. */
+  function oznaczBladZapisu(id, blad) {
+    for (const el of document.querySelectorAll(`#wiersze tr[data-id="${id}"], .wpis-karty[data-id="${id}"]`)) {
+      el.classList.toggle('blad-zapisu', blad);
+    }
   }
 
   // ==========================================================================
   // Operacje na danych
   // ==========================================================================
 
-  async function zapisz(tr, pole, wartosc) {
-    const id = Number(tr.dataset.id);
+  /*
+    JEDYNA DROGA ZAPISU POLA - dla tabeli i karty.
+
+    Zapisy ida PO KOLEI (kolejka). Kilka szybkich dotkniec plakietek albo ocen
+    wysyla kilka PATCH-y; gdyby odpowiedzi wrocily w innej kolejnosci, starsza
+    nadpisalaby nowsza w lokalnej kopii i na ekranie.
+  */
+  let kolejkaZapisow = Promise.resolve();
+
+  function zapiszPole(id, pole, wartosc) {
+    kolejkaZapisow = kolejkaZapisow.then(() => wykonajZapis(id, pole, wartosc));
+    return kolejkaZapisow;
+  }
+
+  async function wykonajZapis(id, pole, wartosc) {
     try {
       const zaktualizowany = await api.patch(`/api/dziennik/${id}`, { [pole]: wartosc });
       wpisy.set(id, zaktualizowany);
-      tr.classList.remove('blad-zapisu');
+      oznaczBladZapisu(id, false);
 
       if (kolejnoscSieZmienila()) {
         renderuj(); // renderuj() samo odswieza znaczniki duplikatow
       } else {
-        zaktualizujWiersz(tr);
+        const tr = elWiersze.querySelector(`tr[data-id="${id}"]`);
+        if (tr) zaktualizujWiersz(tr);
         // Sciezka bez przebudowy tabeli - znaczniki trzeba przeliczyc osobno.
         odswiezDuplikatyDat();
       }
+      zaktualizujKarte();
 
       pokazStatus('saved', 'ok');
     } catch (e) {
-      tr.classList.add('blad-zapisu');
-      przywrocKomorke(tr, pole);
+      oznaczBladZapisu(id, true);
+      przywrocPole(id, pole);
       pokazStatus(e.message, 'blad');
     }
   }
@@ -711,6 +1075,14 @@
       const nowy = await api.post('/api/dziennik');
       wpisy.set(nowy.id, nowy);
       renderuj();
+
+      // Na telefonie nowy wpis wypelnia sie na karcie, a nie w szerokiej tabeli.
+      if (naTelefonie()) {
+        przejdzDoDnia(nowy.data);
+        elKarta.scrollIntoView({ block: 'start' });
+        return;
+      }
+      zaktualizujKarte();
 
       const tr = elWiersze.querySelector(`tr[data-id="${nowy.id}"]`);
       if (tr) {
@@ -724,13 +1096,14 @@
 
   async function usunWpis(id) {
     const w = wpisy.get(id);
-    const etykieta = w && w.data ? `z ${w.data}` : `#${id}`;
+    const etykieta = w && w.data ? `from ${w.data}` : `#${id}`;
     if (!confirm(`Delete entry ${etykieta}? This cannot be undone.`)) return;
 
     try {
       await api.usun(`/api/dziennik/${id}`);
       wpisy.delete(id);
       renderuj();
+      renderujKarte();
       pokazStatus('deleted', 'ok');
     } catch (e) {
       pokazStatus(e.message, 'blad');
@@ -797,28 +1170,31 @@
   // Panel wyboru wielokrotnego (nawyki i slowa)
   // ==========================================================================
 
-  /** Rozbija zawartosc komorki na pojedyncze nazwy - ta sama zasada co na serwerze. */
-  const tokenyNawykow = (tekst) =>
-    (tekst || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+  /** Rozbija wartosc pola wyboru na pojedyncze nazwy - ta sama zasada co na serwerze. */
+  const tokenyNawykow = polaDziennika.tokeny;
 
-  /** Zapisuje nowa liste wartosci dla wiersza, do ktorego nalezy otwarty panel. */
+  /**
+   * Zapisuje nowa liste wartosci dla wpisu, do ktorego nalezy otwarty panel.
+   * Panel obsluguje komorke tabeli i pole karty - oba maja data-pole i lezą
+   * w elemencie z data-id (wiersz albo karta).
+   */
   async function zapiszWartosci(nazwy) {
     if (!komorkaPanelu) return;
-    const tr = komorkaPanelu.closest('tr');
+    const korzen = komorkaPanelu.closest('.wpis-karty') ? elKartaTresc : elWiersze;
+    const id = komorkaPanelu.closest('[data-id]').dataset.id;
     const pole = poleWyboru;
-    await zapisz(tr, pole, nazwy.join(', '));
+    const wartosc = nazwy.join(', ');
+
+    // Od razu: kolejne zaznaczenie w panelu liczy sie od tej wartosci, nie od starej.
+    ustawWartoscPola(komorkaPanelu, wartosc);
+    await zapiszPole(Number(id), pole, wartosc);
 
     /*
-      Po zapisie wiersz mogl zostac przebudowany (renderuj()), a wtedy stara
-      referencja do komorki wskazuje element wyrzucony z dokumentu.
-      Odnajdujemy komorke po id wiersza i przestawiamy panel na nia.
+      Po zapisie wiersz albo karta mogly zostac przebudowane, a wtedy stara
+      referencja wskazuje element wyrzucony z dokumentu. Odnajdujemy pojemnik
+      po id wpisu w tym samym widoku i przestawiamy panel na niego.
     */
-    const id = tr.dataset.id;
-    komorkaPanelu =
-      document.querySelector(`#wiersze tr[data-id="${id}"] [data-pole="${pole}"]`) || null;
+    komorkaPanelu = korzen.querySelector(`[data-id="${id}"] [data-pole="${pole}"]`) || null;
 
     if (!komorkaPanelu) zamknijPanelWyboru(); // wiersz wypadl z filtra
     else zbudujListeWyboru();
@@ -861,18 +1237,8 @@
 
     checkbox.addEventListener('change', () => {
       const obecne = tokenyNawykow(komorkaPanelu.dataset.wartosc ?? komorkaPanelu.textContent);
-      /*
-        Zachowujemy ISTNIEJACA kolejnosc nazw w wierszu, a nowo zaznaczona
-        dopisujemy na koncu. Przebudowa w kolejnosci slownika przestawialaby
-        dane, o ktorych zmiane nikt nie prosil.
-      */
-      const nowe = checkbox.checked
-        ? obecne.includes(poz.nazwa)
-          ? obecne
-          : [...obecne, poz.nazwa]
-        : obecne.filter((n) => n !== poz.nazwa);
-
-      zapiszWartosci(nowe);
+      // Kolejnosc nazw we wpisie zostaje, nowa na koncu - ta sama regula co plakietki karty.
+      zapiszWartosci(polaDziennika.przelacz(obecne, poz.nazwa, checkbox.checked));
     });
 
     etykieta.append(checkbox, ' ', etykietaWartosci(poleWyboru, poz.nazwa));
@@ -964,9 +1330,11 @@
     zbudujCheckboxyWyboru(pole); // filtr nad tabela
     zbudujListeWyboru(); // otwarty panel
     renderuj(); // komorki moga pokazywac zmieniona nazwe
+    zaktualizujKarte(); // plakietki karty to caly slownik - nowa pozycja albo nazwa
   }
 
   function otworzPanelWyboru(td) {
+    // td: komorka tabeli albo pole karty (oba z data-pole i data-wartosc).
     komorkaPanelu = td;
     poleWyboru = td.dataset.pole;
 
@@ -1103,6 +1471,7 @@
     wpisy.clear();
     for (const w of lista) wpisy.set(w.id, w);
     renderuj();
+    renderujKarte();
   }
 
   async function start() {
@@ -1153,12 +1522,25 @@
         Samo wypelnienie pola "od" nie odsialoby ani jednego wiersza.
       */
       zastosujFiltry();
+
+      // Karta startuje na dzisiejszym dniu wedlug serwera.
+      kartaData = dzisiajSerwera;
+      renderujKarte();
     } catch (e) {
       pokazStatus('Could not load data: ' + e.message, 'blad');
     }
   }
 
+  /** Czy obowiazuje uklad telefonu - ten sam prog co blok TELEFON w style.css. */
+  function naTelefonie() {
+    return window.matchMedia('(max-width: 760px)').matches;
+  }
+
   elDodaj.addEventListener('click', dodajWpis);
+  if (elKarta) {
+    elKartaPoprzedni.addEventListener('click', () => przejdzDoDnia(filtrDat.dataPlusDni(kartaData, -1)));
+    elKartaNastepny.addEventListener('click', () => przejdzDoDnia(filtrDat.dataPlusDni(kartaData, 1)));
+  }
   elEksport.addEventListener('click', eksportujCsv);
   elWyczysc.addEventListener('click', wyczyscFiltry);
   elDoladuj.addEventListener('click', doladuj);
@@ -1180,7 +1562,7 @@
   document.addEventListener('mousedown', (e) => {
     if (elPanelWyboru.hidden) return;
     if (elPanelWyboru.contains(e.target)) return;
-    if (e.target.closest('.komorka-wyboru')) return;
+    if (e.target.closest('.komorka-wyboru, .otworz-liste')) return;
     zamknijPanelWyboru();
   });
 
