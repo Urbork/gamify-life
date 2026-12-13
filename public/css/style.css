@@ -1438,6 +1438,15 @@ td.duplikat-daty {
   display: none;
 }
 
+/*
+  Naglowek karty zadania (nazwa + opis, dotkniecie rozwija karte) istnieje tylko
+  na telefonie. Komorka stoi na KONCU wiersza (patrz zbudujWiersz w zadania.js),
+  a display: none wyjmuje ja z ukladu tabeli - kolumny zostaja tam, gdzie byly.
+*/
+.kol-karta {
+  display: none;
+}
+
 /* ==============================================================================
   TELEFON (do 760 px szerokosci).
 
@@ -1920,6 +1929,231 @@ td.duplikat-daty {
     display: block;
     margin: 0 0 10px;
     font-size: 18px;
+  }
+
+  /* --- zadania: lista kart zamiast tabeli ---------------------------------- */
+
+  /*
+    Karta to TEN SAM wiersz <tr>, ktory na komputerze jest wierszem tabeli -
+    zmienia sie tylko uklad. Zapis, cofanie bledu i kolumny wyliczane dzialaja wiec
+    tak samo jak w tabeli, bez drugiej kopii kodu.
+
+    Zwinieta karta: sam naglowek (nazwa, stan, termin, priorytet). Dotkniecie
+    naglowka rozwija wszystkie pola w kolejnosci kolumn tabeli, kazde z podpisem
+    z data-etykieta (podpisy z public/js/pola-zadan.js, zgodnosc z naglowkami
+    tabeli pilnuje smoke test).
+
+    Komorki zmieniaja tu tryb wyswietlania. Test higieny CSS na to pozwala tylko
+    w tym bloku i tylko pod #tabela-zadan: wiersz nie jest juz wierszem tabeli
+    (display: flex na <tr>), wiec nie ma ukladu kolumn, ktory dalo by sie rozjechac.
+  */
+  #tabela-zadan,
+  #tabela-zadan tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  #tabela-zadan thead {
+    display: none;
+  }
+
+  #tabela-zadan tbody tr {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 10px;
+    border: 1px solid var(--ramka);
+    border-radius: 12px;
+    background: var(--tlo);
+    overflow: hidden;
+  }
+
+  /*
+    Tlo edycji: w tabeli zapala sie caly wiersz, na karcie tylko edytowane pole -
+    inaczej samo dotkniecie naglowka barwiloby cala karte. Blad zapisu zostaje
+    widoczny takze wtedy, gdy fokus jest jeszcze w polu.
+  */
+  #tabela-zadan tbody tr:focus-within td {
+    background: none;
+  }
+
+  #tabela-zadan tbody tr td:focus-within:not(.kol-karta) {
+    background: var(--edycja-tlo);
+  }
+
+  #tabela-zadan tbody tr.blad-zapisu td {
+    background: var(--blad-tlo);
+  }
+
+  /* Znaczniki, ktore w tabeli siedza na pierwszej komorce, na karcie ida na lewa krawedz. */
+  #tabela-zadan tbody tr[data-stan='Blok'] {
+    box-shadow: inset 3px 0 0 var(--alarm);
+  }
+
+  #tabela-zadan tbody tr.poza-filtrami {
+    box-shadow: inset 3px 0 0 var(--uwaga);
+  }
+
+  #tabela-zadan tbody td {
+    display: none;
+    width: auto;
+    height: auto;
+    border: none;
+    padding: 0;
+    text-align: left;
+  }
+
+  /* Naglowek karty zawsze na gorze, choc w wierszu stoi ostatni. */
+  #tabela-zadan tbody td.kol-karta {
+    display: block;
+    order: -1;
+  }
+
+  .przelacznik-karty {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 12px 44px 12px 14px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  /* Strzalka: w dol = mozna rozwinac, w gore = mozna zwinac. */
+  .przelacznik-karty::after {
+    content: '\25BE';
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    font-size: 18px;
+    color: var(--akcent);
+  }
+
+  .przelacznik-karty[aria-expanded='true']::after {
+    content: '\25B4';
+  }
+
+  /* Najwyzej dwie linie: nazwy bywaja calymi adresami stron. Pelna nazwa jest
+     w polu "Name" po rozwinieciu karty. */
+  .karta-nazwa {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .karta-nazwa.bez-nazwy {
+    font-weight: normal;
+    font-style: italic;
+    color: var(--tekst-slaby);
+  }
+
+  .karta-opis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    font-size: 14px;
+    color: var(--tekst-slaby);
+  }
+
+  .karta-opis span + span::before {
+    content: '\B7';
+    margin-right: 6px;
+  }
+
+  .karta-opis .po-terminie {
+    color: var(--alarm);
+    font-weight: bold;
+  }
+
+  /* Rozwinieta karta: pole pod polem, podpis po lewej, kontrolka po prawej. */
+  #tabela-zadan tbody tr[data-rozwiniete] td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 14px;
+    border-top: 1px solid var(--ramka);
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td::before {
+    content: attr(data-etykieta);
+    flex: 0 0 7em;
+    font-size: 14px;
+    color: var(--tekst-slaby);
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-karta {
+    display: block;
+    padding: 0;
+    border-top: none;
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-karta::before,
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-akcje::before {
+    content: none;
+  }
+
+  /*
+    Nazwa jest polem edytowanym w miejscu (contenteditable), wiec bez flexa:
+    podpis nad tekstem. Podpis zastepuje tez napis 'untitled' z pustej komorki -
+    pusta nazwe widac juz w naglowku karty.
+  */
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-nazwa {
+    display: block;
+    padding: 8px 14px 10px;
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-nazwa::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  #tabela-zadan td select,
+  #tabela-zadan td input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 0 8px;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 8px;
+    background: var(--tlo);
+    color: var(--tekst);
+  }
+
+  #tabela-zadan .przelacznik-godziny {
+    width: 44px;
+    font-size: 18px;
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td.kol-akcje {
+    justify-content: flex-end;
+    padding: 8px 14px;
+  }
+
+  #tabela-zadan .kol-akcje button {
+    padding: 8px 12px;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 8px;
+    background: var(--tlo);
+    color: var(--tekst);
+  }
+
+  /* Na dotyku nie ma podpowiedzi po najechaniu - przyciski dostaja napis. */
+  #tabela-zadan .duplikuj::after {
+    content: ' Duplicate';
+  }
+
+  #tabela-zadan .usun::after {
+    content: ' Delete';
   }
 
   /* --- szerokie tabele: przewijanie w bok we wlasnym okienku -------------- */

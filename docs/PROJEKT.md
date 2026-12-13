@@ -61,7 +61,7 @@ ręcznie albo importem CSV z Notion; wychodzą eksportem CSV i codzienną kopią
       i `atrybuty`. Obie tabele trzymają **decyzje użytkownika**, których nie da
       się odtworzyć z danych źródłowych — to jedyne kryterium zapisywania stanu.
 
-### Telefon (przebudowa interfejsu, etapy 1–2 z 5)
+### Telefon (przebudowa interfejsu, etapy 1–3 z 5)
 - [x] Osobne reguły dla ekranu do 760 px (blok **TELEFON** na końcu `style.css`) — na komputerze
       strony są identyczne co do piksela poza poprawionymi napisami (porównane zrzuty 1280 px)
 - [x] Pola formularza 16 px (iOS przestaje przybliżać stronę po dotknięciu pola),
@@ -93,9 +93,25 @@ Pomiar etapu 2 (390 × 844): siedem codziennych pól w tabeli kończyło się 33
 krawędzi (6 z 7 poza ekranem, trzeba przewijać w bok); na karcie wszystkie w szerokości 390 px,
 jedno pod drugim. Pola karty 16 px, 0 miejsc do dotknięcia poniżej 44 px.
 
+- [x] **Zadania jako lista kart** (etap 3, tylko telefon) — zwinięta karta: nazwa (najwyżej
+      dwie linie), stan, termin słowami („due tomorrow”, „3 days overdue”, z godziną, jeśli jest)
+      i priorytet. Dotknięcie nagłówka rozwija wszystkie pola z podpisami, w kolejności kolumn
+      tabeli; pod nimi Duplicate i Delete. Nowe zadanie i duplikat od razu rozwinięte
+- [x] **Karta to ten sam wiersz `<tr>`** co w tabeli — blok TELEFON zmienia tylko układ. Jedna lista
+      pól (`public/js/pola-zadan.js`: `KOLUMNY` z podpisami, `NAGLOWEK_KARTY`, `opisTerminu()`),
+      jedna droga zapisu (`zapisz()`), to samo cofanie błędu i te same kolumny wyliczane
+- [x] Rozwinięcie karty przeżywa przebudowę listy (np. po zmianie terminu)
+- [x] Naprawiony zielony błysk po zapisie wiersza zadania — od 2.0.0 JS dodawał klasę `saved`,
+      a CSS znał tylko `zapisano`, więc potwierdzenie na wierszu nie pojawiało się wcale
+
+Pomiar etapu 3 (390 × 844): w tabeli pierwsze zadanie miało 12 z 14 komórek poza ekranem —
+nazwa sięgała 392 px, termin 1015–1313 px, dni do terminu 1313–1395 px. Na karcie nazwa,
+stan i termin w szerokości 390 px; po rozwinięciu 13 pól, 0 poza ekranem, podpisy w tej samej
+kolejności co nagłówki tabeli. Pola 16 px, 0 miejsc do dotknięcia poniżej 44 px.
+
 ### Infrastruktura
 - [x] Migracje wersjonowane przez `PRAGMA user_version` (10 migracji)
-- [x] Smoke test — 465 asercji, izolowana baza tymczasowa
+- [x] Smoke test — 481 asercji, izolowana baza tymczasowa
 - [x] Czyste reguły w osobnych plikach, testowane bez przeglądarki
 - [x] Codzienna kopia zapasowa CSV z rotacją
 - [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a): konsekwencja (serie,
@@ -111,6 +127,7 @@ było dużo.
 
 | Wersja | Co ją wyznacza |
 | --- | --- |
+| **2.4.0** | Interfejs na telefonie, etap 3: zadania jako lista kart, wspólna lista pól zadania dla tabeli i karty, naprawiony błysk po zapisie. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.3.0** | Interfejs na telefonie, etap 2: karta dnia w dzienniku, wspólna lista pól i wspólna droga zapisu dla tabeli i karty. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.2.0** | Interfejs na telefonie, etap 1: pasek nawigacji na dole, pola 16 px, miejsca do dotknięcia 44 px, tabele przewijane we własnym okienku, ikona na ekran główny. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.1.0** | Porównania okien kroczących (7/30/365 dni) i statystyki w zakładkach; przycięty słownik nawyków z pozycją „Work". Baza bez zmian — nadal 10 migracji, XP liczy się tak samo, więc stare i nowe liczby są porównywalne. Stąd MNIEJSZA, nie większa |
@@ -122,15 +139,17 @@ było dużo.
 - [ ] Otworzyć PR dla gałęzi `feat/zadania-i-dziennik` (brakuje `gh` na maszynie)
 - [ ] Uzupełnić `KOLUMNY_IGNOROWANE` przy następnym eksporcie, jeśli dojdą kolumny
 - [ ] Rozważyć asercję pokrycia `wykryjSeparator` (import TSV nietestowany)
-- [ ] **Interfejs na telefonie, etapy 3–5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0). Każdy etap na osobnej gałęzi
+- [ ] **Interfejs na telefonie, etapy 4–5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0, etap 3 w 2.4.0). Każdy etap na osobnej gałęzi
       z PR-em; scalenie przez właściciela to zgoda na następny.
   - [x] 2: karta „Dziś” w dzienniku — wspólny kod tworzący pola dla tabeli i karty,
         test zgodności kolejności pól karty z kolumnami tabeli
-  - [ ] 3: zadania jako lista kart, na tym samym wspólnym kodzie
+  - [x] 3: zadania jako lista kart, na tym samym wspólnym kodzie (karta = ten sam wiersz tabeli)
+  - [ ] Telefon: sortowanie listy zadań — nagłówki tabeli są na telefonie ukryte, więc karty
+        idą w domyślnej kolejności (najbliższy termin u góry); zmiana sortowania tylko na komputerze
   - [ ] 4: statystyki, projekty, postać (układ kart zamiast tabel tam, gdzie się da)
   - [ ] 5: własne okienka zamiast `confirm()`/`prompt()`, wyjaśnienia z dymków `title` widoczne na dotyku
 - [ ] **Widok podstawowy + okno szczegółów** (na telefonie: dziennik zrobiony w etapie 2 jako karta
-      z „More fields”, zadania w etapie 3; na komputerze nadal otwarte) — lista pokazuje tylko pola używane
+      z „More fields”, zadania w etapie 3 jako rozwijane karty; na komputerze nadal otwarte) — lista pokazuje tylko pola używane
       codziennie (pobudka, sen, jakość snu, spokój); kliknięcie w wiersz otwiera okno
       z kompletem pól rzadszych (refleksje, posiłki, nawyki). To samo dla zadań.
       Powód: pola wypełniane wieczorem wyszły z użycia, ale dane zostają — chodzi
@@ -192,4 +211,7 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 | Pola dziennika **tylko** w `public/js/pola-dziennika.js` | `pola-dziennika.js`, `dziennik.js`, `test/smoke.js` | Tabela, karta dnia i eksport CSV biorą listę stąd. Druga kopia w `dziennik.js` oznaczałaby dwa widoki, które mogą się rozjechać — test oblewa, gdy się pojawi, i porównuje podpisy z nagłówkami tabeli |
 | Karta i tabela zapisują przez **`zapiszPole()`**, odświeżają przez **`ustawWartoscPola()`** | `public/js/dziennik.js` | Osobna droga zapisu dla karty dawałaby rozjazd przy błędzie (cofnięte w jednym widoku, nie w drugim). Zapisy w kolejce: odpowiedzi PATCH wracające w innej kolejności nadpisywałyby nowszy stan starszym |
 | Karta dnia pokazuje **najnowszy** wpis dnia i wymienia pozostałe | `pola-dziennika.js` (`wpisDnia`) | `data` nie ma `UNIQUE` (patrz wyżej) — dzień może mieć kilka wpisów i żaden nie może zniknąć po cichu |
+| Karta zadania to **ten sam `<tr>`**, a nie osobny widok | `zadania.js`, `pola-zadan.js`, `style.css` | Osobna lista kart wymagałaby drugiej synchronizacji (fokus, cofanie błędu, przebudowa przy zmianie kolejności). Wiersz buduje pętla po `polaZadan.KOLUMNY`; test porównuje pary pole=podpis z nagłówkami tabeli |
+| Nagłówek karty to **ostatnia** komórka wiersza | `public/js/zadania.js` | Reguły `td:first-child` (zadanie zablokowane, wiersz spoza filtrów) mają trafiać w pierwszą kolumnę tabeli. Komórka ukryta na komputerze na początku wiersza przejęłaby je. Na telefonie CSS przestawia ją na górę (`order: -1`) |
+| `display: flex` na `<td>` **tylko** pod `#tabela-zadan` w bloku TELEFON | `style.css`, `test/smoke.js` | Zakaz z testu higieny CSS zostaje (komórka flex w wierszu tabeli rozjeżdża kolumny). Wyjątek działa, bo `<tr>` karty sam jest flexem — test sprawdza oba warunki naraz |
 | Pomiary 390 px przeglądarką w **jednorazowym kontenerze**, poza repo | — | Testy DOM w projekcie dalej odrzucone (patrz „Pomysły”): Playwright nie jest zależnością projektu, służy tylko do pomiaru przed i po zmianie |
