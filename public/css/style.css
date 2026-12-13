@@ -575,6 +575,12 @@ td select.plakietka {
   min-width: 0;
 }
 
+/* Stan projektu z emoji i angielska etykieta ("⚙️ In progress") nie miesci sie
+   w 110 px wspolnych z tabela zadan - bylo "In progre". */
+#tabela-projektow .kol-stan {
+  width: 140px;
+}
+
 /* Tabela dziennika ma 20 kolumn - bez tego zwezalaby je do nieczytelnosci,
    zamiast pozwolic na przewijanie w poziomie.
    Wartosc uwzglednia szersze kolumny ocen (plakietki zamiast samych cyfr). */
@@ -2154,6 +2160,228 @@ td.duplikat-daty {
 
   #tabela-zadan .usun::after {
     content: ' Delete';
+  }
+
+  /* --- projekty: karty zamiast tabeli -------------------------------------- */
+
+  /*
+    Ta sama zasada co karty zadan: karta to wiersz <tr> z tabeli, zmienia sie
+    tylko uklad. Projekt ma piec pol, wiec karta jest zawsze rozwinieta:
+      nazwa       | usun
+      stan        | zadania 3/5
+      opis (cala szerokosc)
+    <tr> jest siatka, wiec komorki same przestaja byc komorkami tabeli (elementy
+    siatki dostaja display: block) - zadna regula nie zmienia trybu wyswietlania <td>.
+    Numer projektu jest ukryty: niczego sie nim nie edytuje.
+  */
+  #tabela-projektow,
+  #tabela-projektow tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  #tabela-projektow thead {
+    display: none;
+  }
+
+  #tabela-projektow tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nazwa usun'
+      'stan postep'
+      'opis opis';
+    gap: 4px 12px;
+    align-items: center;
+    margin: 0 0 10px;
+    padding: 4px 8px 8px 14px;
+    border: 1px solid var(--ramka);
+    border-radius: 12px;
+    background: var(--tlo);
+  }
+
+  #tabela-projektow tbody tr[data-stan='Blok'] {
+    box-shadow: inset 3px 0 0 var(--alarm);
+  }
+
+  #tabela-projektow tbody td {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+
+  #tabela-projektow tbody td.kol-id {
+    display: none;
+  }
+
+  /* Tlo edycji tylko na edytowanym polu, nie na calej karcie (jak w zadaniach). */
+  #tabela-projektow tbody tr:focus-within td {
+    background: none;
+  }
+
+  #tabela-projektow tbody tr td:focus-within {
+    background: var(--edycja-tlo);
+  }
+
+  #tabela-projektow tbody tr.blad-zapisu td {
+    background: var(--blad-tlo);
+  }
+
+  #tabela-projektow td.kol-nazwa {
+    grid-area: nazwa;
+    min-height: 44px;
+    padding: 10px 0;
+    font-size: 17px;
+    font-weight: bold;
+  }
+
+  #tabela-projektow td.kol-akcje {
+    grid-area: usun;
+    align-self: start;
+  }
+
+  /* Bez stalej szerokosci z komputera (140 px) - na karcie lista zajmuje pol karty. */
+  #tabela-projektow td.kol-stan {
+    grid-area: stan;
+    width: auto;
+  }
+
+  #tabela-projektow td.kol-postep {
+    grid-area: postep;
+    padding-right: 6px;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  /* Podpis "Tasks" przed licznikiem - bez naglowka kolumny sama liczba "3/5" nic nie mowi. */
+  #tabela-projektow td.kol-postep::before {
+    content: attr(data-etykieta) ' ';
+    font-size: 14px;
+    color: var(--tekst-slaby);
+  }
+
+  #tabela-projektow td.kol-postep .slupek-tlo {
+    width: 100px;
+    margin-top: 4px;
+  }
+
+  #tabela-projektow td.kol-opis {
+    grid-area: opis;
+    min-height: 44px;
+    padding: 10px 0;
+  }
+
+  /* Pusty opis: podpis pola jako podpowiedz, gdzie pisac. */
+  #tabela-projektow td.kol-opis:empty::before {
+    content: attr(data-etykieta);
+    color: var(--tekst-slaby);
+  }
+
+  #tabela-projektow td select {
+    width: 100%;
+    padding: 0 8px;
+    border: 1px solid var(--ramka-kontrolki);
+    border-radius: 8px;
+    background: var(--tlo);
+    color: var(--tekst);
+  }
+
+  #tabela-projektow .usun {
+    font-size: 20px;
+  }
+
+  /* --- statystyki i postac: tabele tylko do czytania ----------------------- */
+
+  /*
+    Wiersz 44 px z etapu 1 jest dla palca - tu nie ma czego dotykac, a wysoki wiersz
+    rozciagal tabele miesiecy na kilka ekranow. Tabele musza zmiescic sie
+    w szerokosci ekranu: krotszy slupek, mniejsze odstepy, daty w jednej linii.
+  */
+  .statystyki tbody td,
+  #rozbicie tbody td {
+    height: auto;
+  }
+
+  .statystyki td,
+  .statystyki th {
+    padding: 3px 4px;
+  }
+
+  #rozbicie td,
+  #rozbicie th {
+    padding: 3px 6px;
+  }
+
+  /* 14 px i lamane naglowki ("Sleep quality" w dwoch liniach) - inaczej tabele
+     z szescioma, siedmioma kolumnami wystawaly poza ekran o 30-90 px. */
+  .statystyki table {
+    font-size: 14px;
+  }
+
+  .statystyki thead th {
+    white-space: normal;
+  }
+
+  .statystyki .slupek-tlo,
+  #rozbicie .slupek-tlo {
+    width: 56px;
+  }
+
+  /* Drobne napisy: najmniej 13 px (naglowki tabel, podpisy kafelkow, przypisy). */
+  thead th,
+  .karta .etykieta,
+  .karta .podstawa,
+  .podstawa,
+  .podsumowanie,
+  .filtr-tytul,
+  .uwaga-korelacja,
+  .uwaga-kalibracja {
+    font-size: 13px;
+  }
+
+  /*
+    Zasady XP na stronie Postac: trzy kolumny, z ktorych "Meaning" to cale zdanie.
+    Na waskim ekranie opis idzie pod nazwe ustawienia, wartosc zostaje po prawej.
+  */
+  .tabela-zasad {
+    width: 100%;
+  }
+
+  .tabela-zasad thead {
+    display: none;
+  }
+
+  .tabela-zasad tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--ramka);
+  }
+
+  .tabela-zasad tbody td {
+    height: auto;
+    padding: 0;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  .tabela-zasad tbody td:nth-child(3) {
+    grid-column: 1 / -1;
+    color: var(--tekst-slaby);
+    font-size: 14px;
+  }
+
+  /* Formularz zakupu: pola jedno pod drugim, na cala szerokosc. */
+  .formularz-zakupu {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .formularz-zakupu input {
+    width: 100%;
+    padding: 8px 10px;
   }
 
   /* --- szerokie tabele: przewijanie w bok we wlasnym okienku -------------- */

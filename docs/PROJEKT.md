@@ -61,7 +61,7 @@ ręcznie albo importem CSV z Notion; wychodzą eksportem CSV i codzienną kopią
       i `atrybuty`. Obie tabele trzymają **decyzje użytkownika**, których nie da
       się odtworzyć z danych źródłowych — to jedyne kryterium zapisywania stanu.
 
-### Telefon (przebudowa interfejsu, etapy 1–3 z 5)
+### Telefon (przebudowa interfejsu, etapy 1–4 z 5)
 - [x] Osobne reguły dla ekranu do 760 px (blok **TELEFON** na końcu `style.css`) — na komputerze
       strony są identyczne co do piksela poza poprawionymi napisami (porównane zrzuty 1280 px)
 - [x] Pola formularza 16 px (iOS przestaje przybliżać stronę po dotknięciu pola),
@@ -109,9 +109,30 @@ nazwa sięgała 392 px, termin 1015–1313 px, dni do terminu 1313–1395 px. Na
 stan i termin w szerokości 390 px; po rozwinięciu 13 pól, 0 poza ekranem, podpisy w tej samej
 kolejności co nagłówki tabeli. Pola 16 px, 0 miejsc do dotknięcia poniżej 44 px.
 
+- [x] **Projekty jako karty** (etap 4) — ten sam wzorzec co zadania: karta to wiersz `<tr>`,
+      lista pól w `public/js/pola-projektow.js`. Karta zawsze rozwinięta (pięć pól):
+      nazwa i usuń, stan i licznik zadań z paskiem, opis na całą szerokość
+- [x] Stany projektu po angielsku z emoji („✅ Done”), jak w zadaniach — wcześniej lista projektów
+      pokazywała surowe wartości z bazy („Zrobione”). W bazie bez zmian
+- [x] Naprawione gubienie tekstu w projektach: każdy zapis przebudowywał całą tabelę, więc tekst
+      wpisany w kolejne pole przed odpowiedzią serwera przepadał. Teraz zapis odświeża wiersz w miejscu
+- [x] **Statystyki**: tabele mieszczą się w szerokości ekranu (14 px, łamane nagłówki, krótszy
+      słupek), wiersze tylko do czytania bez wysokości 44 px; wybrana zakładka (np. z adresu
+      `#porownania`) przewija się do widoku w pasku zakładek
+- [x] **Postać**: zasady XP z opisem pod nazwą ustawienia, formularz zakupu na całą szerokość
+- [x] Drobne napisy (nagłówki tabel, podpisy kafelków, przypisy) co najmniej 13 px
+- [x] Komunikaty na stronach Postać i Statystyki oraz w imporcie znikają same — na telefonie
+      zostawały na stałe w okienku nad dolnym paskiem i zasłaniały dół strony
+
+Pomiar etapu 4 (390 × 844, przed → po): tabele przewijane w bok w statystykach 8 → 0
+(były szersze od ekranu o 18–117 px), tabela projektów 685 px w okienku 366 px → karty
+w szerokości ekranu. Wysokość zakładek statystyk: Consistency 2275 → 1590 px, Wellbeing
+3656 → 2345, Tasks 3229 → 2386, Progress 1829 → 1231; Postać 2186 → 1759. Pola 16 px,
+0 miejsc do dotknięcia poniżej 44 px na wszystkich pięciu stronach.
+
 ### Infrastruktura
 - [x] Migracje wersjonowane przez `PRAGMA user_version` (10 migracji)
-- [x] Smoke test — 481 asercji, izolowana baza tymczasowa
+- [x] Smoke test — 491 asercji, izolowana baza tymczasowa
 - [x] Czyste reguły w osobnych plikach, testowane bez przeglądarki
 - [x] Codzienna kopia zapasowa CSV z rotacją
 - [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a): konsekwencja (serie,
@@ -127,6 +148,7 @@ było dużo.
 
 | Wersja | Co ją wyznacza |
 | --- | --- |
+| **2.5.0** | Interfejs na telefonie, etap 4: projekty jako karty, statystyki i postać w szerokości ekranu, komunikaty znikają same. Na komputerze zmienione tylko stany projektów (angielskie etykiety, szersza kolumna) i znikający komunikat w nagłówku Postaci i Statystyk. Baza i API bez zmian — stąd MNIEJSZA |
 | **2.4.0** | Interfejs na telefonie, etap 3: zadania jako lista kart, wspólna lista pól zadania dla tabeli i karty, naprawiony błysk po zapisie. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.3.0** | Interfejs na telefonie, etap 2: karta dnia w dzienniku, wspólna lista pól i wspólna droga zapisu dla tabeli i karty. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.2.0** | Interfejs na telefonie, etap 1: pasek nawigacji na dole, pola 16 px, miejsca do dotknięcia 44 px, tabele przewijane we własnym okienku, ikona na ekran główny. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
@@ -139,14 +161,17 @@ było dużo.
 - [ ] Otworzyć PR dla gałęzi `feat/zadania-i-dziennik` (brakuje `gh` na maszynie)
 - [ ] Uzupełnić `KOLUMNY_IGNOROWANE` przy następnym eksporcie, jeśli dojdą kolumny
 - [ ] Rozważyć asercję pokrycia `wykryjSeparator` (import TSV nietestowany)
-- [ ] **Interfejs na telefonie, etapy 4–5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0, etap 3 w 2.4.0). Każdy etap na osobnej gałęzi
+- [ ] **Interfejs na telefonie, etap 5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0, etap 3 w 2.4.0, etap 4 w 2.5.0). Każdy etap na osobnej gałęzi
       z PR-em; scalenie przez właściciela to zgoda na następny.
   - [x] 2: karta „Dziś” w dzienniku — wspólny kod tworzący pola dla tabeli i karty,
         test zgodności kolejności pól karty z kolumnami tabeli
   - [x] 3: zadania jako lista kart, na tym samym wspólnym kodzie (karta = ten sam wiersz tabeli)
   - [ ] Telefon: sortowanie listy zadań — nagłówki tabeli są na telefonie ukryte, więc karty
         idą w domyślnej kolejności (najbliższy termin u góry); zmiana sortowania tylko na komputerze
-  - [ ] 4: statystyki, projekty, postać (układ kart zamiast tabel tam, gdzie się da)
+  - [x] 4: statystyki, projekty, postać (projekty jako karty; tabele statystyk mieszczą się w ekranie)
+  - [ ] Komputer: tabela zadań ucina etykiety z emoji w kolumnach o stałej szerokości
+        („📋 Planne”, „➡️ Medi”, „📚 Knowledg”) — od tłumaczenia w 2.0.0. Do poprawy osobno,
+        bo zmienia wygląd tabeli na komputerze
   - [ ] 5: własne okienka zamiast `confirm()`/`prompt()`, wyjaśnienia z dymków `title` widoczne na dotyku
 - [ ] **Widok podstawowy + okno szczegółów** (na telefonie: dziennik zrobiony w etapie 2 jako karta
       z „More fields”, zadania w etapie 3 jako rozwijane karty; na komputerze nadal otwarte) — lista pokazuje tylko pola używane
@@ -214,4 +239,8 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 | Karta zadania to **ten sam `<tr>`**, a nie osobny widok | `zadania.js`, `pola-zadan.js`, `style.css` | Osobna lista kart wymagałaby drugiej synchronizacji (fokus, cofanie błędu, przebudowa przy zmianie kolejności). Wiersz buduje pętla po `polaZadan.KOLUMNY`; test porównuje pary pole=podpis z nagłówkami tabeli |
 | Nagłówek karty to **ostatnia** komórka wiersza | `public/js/zadania.js` | Reguły `td:first-child` (zadanie zablokowane, wiersz spoza filtrów) mają trafiać w pierwszą kolumnę tabeli. Komórka ukryta na komputerze na początku wiersza przejęłaby je. Na telefonie CSS przestawia ją na górę (`order: -1`) |
 | `display: flex` na `<td>` **tylko** pod `#tabela-zadan` w bloku TELEFON | `style.css`, `test/smoke.js` | Zakaz z testu higieny CSS zostaje (komórka flex w wierszu tabeli rozjeżdża kolumny). Wyjątek działa, bo `<tr>` karty sam jest flexem — test sprawdza oba warunki naraz |
+| Pola projektu **tylko** w `public/js/pola-projektow.js` | `pola-projektow.js`, `projekty.js`, `test/smoke.js` | Ta sama zasada co zadania i dziennik. Tabela projektów nie ma `data-kolumna`, więc test porównuje pary klasa=podpis z nagłówkami |
+| Karta projektu: `<tr>` jako **siatka**, bez `display` na `<td>` | `style.css` | Elementy siatki same przestają być komórkami tabeli, więc test higieny CSS nie potrzebuje kolejnego wyjątku |
+| Zapis projektu **odświeża wiersz w miejscu**, nie przebudowuje tabeli | `public/js/projekty.js` | Przebudowa wyrzucała z dokumentu pole, w którym ktoś już pisał — tekst wpisany przed odpowiedzią serwera przepadał |
+| Każdy komunikat w `#status` **znika sam** (1,5 s, błąd 8 s), pilnowane testem | `public/js/*.js`, `test/smoke.js` | Na telefonie komunikat to okienko nad dolnym paskiem; komunikat bez timera zasłaniał dół strony na stałe |
 | Pomiary 390 px przeglądarką w **jednorazowym kontenerze**, poza repo | — | Testy DOM w projekcie dalej odrzucone (patrz „Pomysły”): Playwright nie jest zależnością projektu, służy tylko do pomiaru przed i po zmianie |

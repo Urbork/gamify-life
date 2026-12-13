@@ -77,9 +77,23 @@
   */
   let profilPodgladu = null;
 
+  /*
+    Komunikat znika sam, jak w zadaniach i dzienniku: na telefonie jest okienkiem
+    nad dolnym paskiem i bez tego zaslanialby dol strony. Bledy zostaja dluzej.
+  */
+  let timerStatusu = null;
+
   function pokazStatus(tekst, typ) {
     elStatus.textContent = tekst;
     elStatus.className = 'status ' + (typ || '');
+    clearTimeout(timerStatusu);
+    timerStatusu = setTimeout(
+      () => {
+        elStatus.textContent = '';
+        elStatus.className = 'status';
+      },
+      typ === 'blad' ? 8000 : 1500
+    );
   }
 
   function schowajPanel() {

@@ -138,6 +138,7 @@ function zaladujReguly() {
     'reguly-statystyk.js',
     'pola-dziennika.js',
     'pola-zadan.js',
+    'pola-projektow.js',
   ]) {
     const kod = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
     vm.runInContext(kod, sandbox, { filename: plik });
@@ -150,7 +151,7 @@ function zaladujReguly() {
     wykonanym w tym samym kontekscie.
   */
   return vm.runInContext(
-    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan })',
+    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan, polaProjektow })',
     sandbox
   );
 }
@@ -3078,6 +3079,110 @@ async function testujKolejnoscKolumnZadan(reguly) {
   );
 }
 
+/*
+  Projekty: ten sam wzorzec co zadania. Wiersz tabeli i karta na telefonie to ten sam
+  <tr>, zbudowany z polaProjektow.KOLUMNY. Tabela projektow nie ma data-kolumna,
+  wiec porownujemy pary klasa=podpis z naglowkami - zamiana dwoch kolumn miejscami
+  albo zmiana podpisu oblewa, nie tylko zmiana liczby kolumn.
+*/
+async function testujKolejnoscKolumnProjektow(reguly) {
+  sekcja('PROJEKTY: KOLEJNOSC KOLUMN KONTRA NAGLOWKI I KARTA');
+
+  const { polaProjektow: p } = reguly;
+  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'projekty.html'), 'utf8');
+  const thead = html.slice(html.indexOf('<thead'), html.indexOf('</thead>')).replace(/<!--[\s\S]*?-->/g, '');
+  const pary = thead
+    .split('<th')
+    .filter((k) => k.startsWith(' ') || k.startsWith('>'))
+    .map((k) => {
+      const klasa = /class="([^"]+)"/.exec(k);
+      const tekst = k.slice(k.indexOf('>') + 1).replace(/<[\s\S]*$/, '').trim();
+      return klasa && klasa[1] !== 'kol-akcje' ? `${klasa[1]}=${tekst}` : '(akcje)';
+    });
+  sprawdzListe(
+    'kolumny wiersza (klasa=podpis) zgadzaja sie z naglowkami tabeli: kolejnosc i tekst',
+    [...p.KOLUMNY.map((k) => `${k.klasa}=${k.etykieta}`), '(akcje)'],
+    pary
+  );
+
+  const js = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', 'projekty.js'), 'utf8');
+  const i = js.indexOf('function zbudujWiersz(');
+  const cialo = i < 0 ? '' : js.slice(i, js.indexOf('\n  }\n', i));
+  sprawdz('zbudujWiersz() buduje komorki petla po polaProjektow.KOLUMNY', /for \(const k of polaProjektow\.KOLUMNY\)/.test(cialo));
+  sprawdz(
+    'zbudujWiersz() nie wola budowniczych z reki',
+    cialo !== '' && !/komorka(Id|Tekst|Statusu|Postepu)\(/.test(cialo)
+  );
+  const j = js.indexOf('const KOMORKI = {');
+  const blok = j < 0 ? '' : js.slice(j, js.indexOf('\n  };', j));
+  const klucze = [...blok.matchAll(/^\s{4}([a-z]+):/gm)].map((m) => m[1]);
+  sprawdzListe(
+    'kazdy typ kolumny ma budowniczego w KOMORKI',
+    [...new Set(p.KOLUMNY.map((k) => k.typ))].filter((t) => !klucze.includes(t)),
+    []
+  );
+  const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
+  sprawdz(
+    'projekty.html laduje pola-projektow.js przed projekty.js',
+    skrypty.includes('pola-projektow.js') && skrypty.indexOf('pola-projektow.js') < skrypty.indexOf('projekty.js'),
+    skrypty.join(', ')
+  );
+  /*
+    Zapis NIE przebudowuje tabeli: przebudowa wyrzucala z dokumentu komorke,
+    w ktorej ktos juz pisal kolejne pole, i tekst wpisany przed odpowiedzia
+    serwera przepadal.
+  */
+  const k = js.indexOf('async function zapisz(');
+  const cialoZapisu = k < 0 ? '' : js.slice(k, js.indexOf('\n  }\n', k));
+  sprawdz(
+    'zapis projektu odswieza wiersz w miejscu, bez renderuj()',
+    /zaktualizujWiersz\(tr\)/.test(cialoZapisu) && !/renderuj\(\)/.test(cialoZapisu)
+  );
+
+  /*
+    Stan projektu na liscie: etykieta ze slownika ("Done"), nie surowa wartosc
+    z bazy ("Zrobione"). Do 2.4.0 lista projektow pokazywala polskie wartosci,
+    choc zadania od 2.0.0 maja angielskie.
+  */
+  sprawdz(
+    'lista stanow projektu bierze etykiety ze slowniki.etykiety.stany',
+    /slowniki\.etykiety && slowniki\.etykiety\.stany/.test(js) && !/new Option\(s, s\)/.test(js)
+  );
+}
+
+/*
+  Komunikaty ("saved", bledy) znikaja same NA KAZDEJ stronie.
+
+  Na telefonie komunikat to okienko przypiete nad dolnym paskiem. Na stronach
+  Postac i Statystyki oraz w imporcie zostawal na zawsze - na komputerze stal
+  niewinnie w naglowku, a na telefonie zaslanial na stale dol strony (przycisk
+  cofniecia ostatniego zakupu dalo sie dotknac dopiero po przeladowaniu).
+  Pilnujemy: kazdy modul, ktory pisze do #status, robi to przez pokazStatus(),
+  a pokazStatus() ma setTimeout, ktory komunikat czysci.
+*/
+async function testujZnikanieKomunikatow() {
+  sekcja('KOMUNIKATY ZNIKAJA SAME (TELEFON: OKIENKO NAD PASKIEM)');
+
+  const katalog = path.join(KATALOG_PROJEKTU, 'public', 'js');
+  const bezTimera = [];
+  const pozaFunkcja = [];
+  let modulow = 0;
+  for (const plik of fs.readdirSync(katalog).filter((f) => f.endsWith('.js')).sort()) {
+    const js = fs.readFileSync(path.join(katalog, plik), 'utf8');
+    if (!/getElementById\('status'\)/.test(js)) continue;
+    modulow++;
+    const i = js.indexOf('function pokazStatus(');
+    const cialo = i < 0 ? '' : js.slice(i, js.indexOf('\n  }\n', i));
+    if (!/setTimeout\(/.test(cialo) || !/textContent = ''/.test(cialo)) bezTimera.push(plik);
+    // Zapis do #status poza pokazStatus() omijalby timer.
+    const reszta = i < 0 ? js : js.slice(0, i) + js.slice(i + cialo.length);
+    if (/elStatus\.textContent = (?!'')/.test(reszta)) pozaFunkcja.push(plik);
+  }
+  sprawdz('sa moduly piszace do #status', modulow >= 5, String(modulow));
+  sprawdzListe('kazdy pokazStatus() czysci komunikat po czasie', bezTimera, []);
+  sprawdzListe('nikt nie pisze do #status z pominieciem pokazStatus()', pozaFunkcja, []);
+}
+
 async function testujDatyCalodzienne(reguly) {
   sekcja('DATY CALODZIENNE I DOMYSLNY TERMIN');
 
@@ -4241,6 +4346,8 @@ async function main() {
     await testujKolejnoscKolumnDziennika(reguly);
     await testujKarteDnia(reguly);
     await testujKolejnoscKolumnZadan(reguly);
+    await testujKolejnoscKolumnProjektow(reguly);
+    await testujZnikanieKomunikatow();
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
     await testujDomyslneOgraniczenie(reguly);
