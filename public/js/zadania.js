@@ -53,6 +53,14 @@
   */
   const wymuszoneId = new Set();
 
+  /*
+    Karty ROZWINIETE na telefonie (wszystkie pola widoczne). Stan trzymamy tutaj,
+    a nie tylko w DOM, bo renderuj() przebudowuje wiersze od zera - bez tego karta
+    zwijalaby sie po kazdej zmianie, ktora przestawia liste (np. zmiana terminu).
+    Na komputerze atrybut data-rozwiniete niczego nie zmienia.
+  */
+  const rozwiniete = new Set();
+
   // Aktualne sortowanie. Domyslnie: najblizsze terminy u gory.
   const sortowanie = { kolumna: 'termin', kierunek: 'rosnaco' };
 
@@ -279,16 +287,22 @@
   // Budowanie komorek
   // ==========================================================================
 
+  /*
+    Kazdy budowniczy dostaje rekord `z` i opis kolumny `k` z polaZadan.KOLUMNY
+    (pole, klasa, opcje). Wiersz sklada z nich zbudujWiersz - patrz KOMORKI nizej.
+  */
+
   /** Komorka z numerem id - tylko do odczytu, ulatwia rozmowe o konkretnym wierszu. */
-  function komorkaId(z) {
+  function komorkaId(z, k) {
     const td = document.createElement('td');
-    td.className = 'kol-id';
+    td.className = k.klasa;
     td.textContent = z.id;
     return td;
   }
 
   /** Komorka tekstowa (contenteditable). Zapis przy opuszczeniu pola. */
-  function komorkaTekst(z, pole, klasa) {
+  function komorkaTekst(z, k) {
+    const { pole, klasa } = k;
     const td = document.createElement('td');
     td.className = klasa;
     td.dataset.pole = pole;
@@ -321,11 +335,11 @@
   }
 
   /**
-   * Komorka z lista rozwijana.
+   * Komorka z lista rozwijana. `k.puste` mowi, czy dopuszczamy brak wyboru.
    * @param {Array<{wartosc: *, etykieta: string}>} opcje pozycje listy w kolejnosci wyswietlania
-   * @param {boolean} pusteDozwolone czy dopuszczamy brak wyboru (dotyczy klienta)
    */
-  function komorkaSelect(z, pole, klasa, opcje, pusteDozwolone) {
+  function komorkaSelect(z, k, opcje) {
+    const { pole, klasa, puste: pusteDozwolone } = k;
     const td = document.createElement('td');
     td.className = klasa;
     td.dataset.pole = pole;
@@ -371,9 +385,10 @@
     Zapis idzie ta sama sciezka co kazda inna edycja, wiec serwer normalizuje
     wartosc i odrzuca bledna tak samo jak zwykle.
   */
-  function komorkaZnacznikCzasu(z, pole) {
+  function komorkaZnacznikCzasu(z, k) {
+    const { pole } = k;
     const td = document.createElement('td');
-    td.className = 'kol-data';
+    td.className = k.klasa;
     td.dataset.pole = pole;
 
     const input = document.createElement('input');
@@ -450,29 +465,27 @@
 
 
   /** Komorka z recznie wpisywanym czasem trwania w godzinach (liczy sie do XP). */
-  function komorkaGodzin(z) {
+  function komorkaGodzin(z, k) {
     const td = document.createElement('td');
-    td.className = 'kol-godziny';
-    td.dataset.pole = 'czas_trwania_godziny';
+    td.className = k.klasa;
+    td.dataset.pole = k.pole;
 
     const input = document.createElement('input');
     input.type = 'number';
     input.min = '0';
     input.step = '0.5'; // polgodziny to najczestsza jednostka przy szacowaniu
-    input.value = z.czas_trwania_godziny ?? '';
-    input.addEventListener('change', () =>
-      zapisz(td.closest('tr'), 'czas_trwania_godziny', input.value)
-    );
+    input.value = z[k.pole] ?? '';
+    input.addEventListener('change', () => zapisz(td.closest('tr'), k.pole, input.value));
 
     td.appendChild(input);
     return td;
   }
 
   /** Pusta komorka na wartosc wyliczana - wypelnia ja odswiezWyliczone(). */
-  function komorkaWyliczona(nazwa) {
+  function komorkaWyliczona(z, k) {
     const td = document.createElement('td');
-    td.className = 'kol-liczba';
-    td.dataset.wyliczane = nazwa;
+    td.className = k.klasa;
+    td.dataset.wyliczane = k.pole;
     return td;
   }
 
@@ -496,6 +509,74 @@
 
     td.append(duplikuj, usun);
     return td;
+  }
+
+  /*
+    NAGLOWEK KARTY (telefon): nazwa i krotki opis, caly jest przyciskiem, ktory
+    rozwija karte. Na komputerze komorka jest ukryta (display: none w style.css),
+    wiec tabela wyglada jak dotad. Tresc wypelnia odswiezNaglowekKarty().
+  */
+  function komorkaKarty(z) {
+    const td = document.createElement('td');
+    td.className = 'kol-karta';
+
+    const przycisk = document.createElement('button');
+    przycisk.type = 'button';
+    przycisk.className = 'przelacznik-karty';
+    przycisk.setAttribute('aria-expanded', String(rozwiniete.has(z.id)));
+
+    const nazwa = document.createElement('span');
+    nazwa.className = 'karta-nazwa';
+    const opis = document.createElement('span');
+    opis.className = 'karta-opis';
+
+    przycisk.append(nazwa, opis);
+    td.appendChild(przycisk);
+    return td;
+  }
+
+  /*
+    Kawalki opisu pod nazwa, po jednym na pole z polaZadan.NAGLOWEK_KARTY.
+    Zwracaja null, gdy nie ma czego pokazac (np. zadanie bez terminu).
+  */
+  const CZESCI_NAGLOWKA = {
+    stan: (z) =>
+      zPlakietka(
+        slowniki.plakietkiZadan.STANY[z.stan],
+        etykietaWartosci(slowniki.etykiety && slowniki.etykiety.stany, z.stan)
+      ),
+    termin: (z) => polaZadan.opisTerminu(dniDoTerminu(z), z.stan === slowniki.stanZakonczony, z.termin),
+    priorytet: (z) => zPlakietka(slowniki.plakietkiZadan.PRIORYTETY[z.priorytet], etykietaPriorytetu(z.priorytet)),
+  };
+
+  function odswiezNaglowekKarty(tr, z) {
+    const nazwa = tr.querySelector('.karta-nazwa');
+    if (!nazwa) return;
+    nazwa.textContent = z.nazwa || 'untitled';
+    nazwa.classList.toggle('bez-nazwy', !z.nazwa);
+
+    const czesci = [];
+    for (const pole of polaZadan.NAGLOWEK_KARTY) {
+      const wynik = CZESCI_NAGLOWKA[pole](z);
+      if (!wynik) continue;
+      const span = document.createElement('span');
+      span.dataset.pole = pole;
+      // Opis terminu przychodzi jako {tekst, poTerminie}, reszta jako gotowy tekst.
+      span.textContent = typeof wynik === 'string' ? wynik : wynik.tekst;
+      if (wynik.poTerminie) span.className = 'po-terminie';
+      czesci.push(span);
+    }
+    tr.querySelector('.karta-opis').replaceChildren(...czesci);
+  }
+
+  /** Rozwija albo zwija karte (telefon). Bez przebudowy listy - tylko atrybuty. */
+  function przelaczKarte(tr) {
+    const id = Number(tr.dataset.id);
+    const otworz = !rozwiniete.has(id);
+    if (otworz) rozwiniete.add(id);
+    else rozwiniete.delete(id);
+    tr.toggleAttribute('data-rozwiniete', otworz);
+    tr.querySelector('.przelacznik-karty').setAttribute('aria-expanded', String(otworz));
   }
 
   // ==========================================================================
@@ -551,10 +632,34 @@
       etykieta: zPlakietka(t.emoji, t.opis),
     }));
 
+  /*
+    Zrodla opcji list rozwijanych - klucz to `opcje` z polaZadan.KOLUMNY.
+    Funkcje, nie gotowe listy: slowniki i projekty przychodza z serwera po starcie
+    (projekty takze po imporcie), wiec opcje skladamy przy budowaniu wiersza.
+  */
+  const OPCJE = {
+    stany: () => jakoOpcje(slowniki.stany, slowniki.plakietkiZadan.STANY, slowniki.etykiety && slowniki.etykiety.stany),
+    priorytety: opcjePriorytetow,
+    trudnosci: opcjeTrudnosci,
+    obszary: () => jakoOpcje(slowniki.obszary, slowniki.plakietkiZadan.OBSZARY, slowniki.etykiety && slowniki.etykiety.obszary),
+    projekty: opcjeProjektow,
+  };
+
+  // Budowniczy komorki dla kazdego `typ` z polaZadan.KOLUMNY.
+  const KOMORKI = {
+    id: komorkaId,
+    wybor: (z, k) => komorkaSelect(z, k, OPCJE[k.opcje]()),
+    tekst: komorkaTekst,
+    godziny: komorkaGodzin,
+    data: komorkaZnacznikCzasu,
+    wyliczane: komorkaWyliczona,
+  };
+
   function zbudujWiersz(z) {
     const tr = document.createElement('tr');
     tr.dataset.id = z.id;
     tr.dataset.stan = z.stan; // wykorzystywane przez CSS (wyszarzenie "Zrobione" itd.)
+    if (rozwiniete.has(z.id)) tr.dataset.rozwiniete = '';
 
     // Wiersz pokazany MIMO filtrow - patrz wymuszoneId.
     if (wymuszoneId.has(z.id) && !pasujeWidokowi(z)) {
@@ -562,30 +667,23 @@
       tr.title = 'This task does not match the active filters — it will disappear after a refresh.';
     }
 
-    // KOLEJNOSC KOLUMN musi sie zgadzac z naglowkami w public/index.html
-    // oraz z KOLUMNY_CSV nizej.
-    tr.append(
-      komorkaId(z),
-      komorkaSelect(z, 'stan', 'kol-stan', jakoOpcje(slowniki.stany, slowniki.plakietkiZadan.STANY, slowniki.etykiety && slowniki.etykiety.stany), false),
-      komorkaTekst(z, 'nazwa', 'kol-nazwa'),
-      komorkaSelect(z, 'priorytet', 'kol-priorytet', opcjePriorytetow(), false),
-      komorkaSelect(
-        z,
-        'trudnosc',
-        'kol-trudnosc',
-        opcjeTrudnosci(),
-        true // trudnosc jest opcjonalna - wolno ja zostawic pusta
-      ),
-      komorkaGodzin(z),
-      komorkaSelect(z, 'obszar', 'kol-obszar', jakoOpcje(slowniki.obszary, slowniki.plakietkiZadan.OBSZARY, slowniki.etykiety && slowniki.etykiety.obszary), true),
-      komorkaSelect(z, 'projekt_id', 'kol-projekt', opcjeProjektow(), true),
-      komorkaZnacznikCzasu(z, 'start_zadania'),
-      komorkaZnacznikCzasu(z, 'termin'),
-      komorkaWyliczona('dni_do_terminu'),
-      komorkaZnacznikCzasu(z, 'czas_zakonczenia'),
-      komorkaWyliczona('xp')
-    );
-    tr.appendChild(komorkaAkcji(z));
+    /*
+      KOLEJNOSC KOLUMN pochodzi z polaZadan.KOLUMNY i musi sie zgadzac z naglowkami
+      w public/index.html (pilnuje smoke test). Podpis pola idzie do data-etykieta:
+      na komputerze nic nie zmienia, na telefonie jest podpisem pola na karcie.
+    */
+    for (const k of polaZadan.KOLUMNY) {
+      const td = KOMORKI[k.typ](z, k);
+      td.dataset.etykieta = k.etykieta;
+      tr.appendChild(td);
+    }
+    /*
+      Naglowek karty idzie OSTATNI, za akcjami: na komputerze jest ukryty, a reguly
+      w style.css celuja w td:first-child (znacznik zadania zablokowanego i wiersza
+      spoza filtrow) - komorka na poczatku przejelaby je i zmienila wyglad tabeli.
+      Na telefonie CSS przestawia ja na gore karty.
+    */
+    tr.append(komorkaAkcji(z), komorkaKarty(z));
 
     odswiezWyliczone(tr);
     return tr;
@@ -725,6 +823,7 @@
 
     odswiezKomorkeXp(tr, z);
     odswiezWskazowkeXp(tr, z);
+    odswiezNaglowekKarty(tr, z);
   }
 
   /*
@@ -904,6 +1003,8 @@
       o zadaniu, do ktorego nie mial jak dotrzec.
     */
     wymuszoneId.add(nowe.id);
+    // Na telefonie nowa karta od razu pokazuje wszystkie pola - jest pusta, trzeba ja wypelnic.
+    rozwiniete.add(nowe.id);
     renderuj();
 
     const tr = elWiersze.querySelector(`tr[data-id="${nowe.id}"]`);
@@ -952,6 +1053,7 @@
     try {
       await api.usun(`/api/zadania/${id}`);
       zadania.delete(id);
+      rozwiniete.delete(id);
       renderuj();
       pokazStatus('deleted', 'ok');
     } catch (e) {
@@ -967,7 +1069,9 @@
     Naglowki pliku = nazwy kolumn z bazy plus kolumny wyliczane. Nazwy techniczne
     (a nie "Dni do terminu"), zeby plik dalo sie latwo wczytac skryptem albo do arkusza.
 
-    Kolejnosc jest ta sama co w tabeli na ekranie. Priorytet wychodzi w DWOCH kolumnach:
+    Kolejnosc jest PRAWIE ta sama co w tabeli na ekranie (bez id i XP, "dni do terminu"
+    za data zakonczenia) - to format pliku, wiec jej nie wyrownujemy do tabeli.
+    Priorytet wychodzi w DWOCH kolumnach:
     numer do sortowania i obliczen, etykieta do czytania przez czlowieka.
   */
   const KOLUMNY_CSV = [
@@ -1338,11 +1442,11 @@
   function blysnijZapisem(id) {
     const tr = elWiersze.querySelector(`tr[data-id="${id}"]`);
     if (!tr) return; // wiersz wypadl z widoku przez filtry - nie ma czego podswietlac
-    tr.classList.remove('saved');
+    tr.classList.remove('zapisano');
     // Wymuszenie przeliczenia stylu, inaczej przegladarka nie zauwazy ponownego dodania klasy.
     void tr.offsetWidth;
-    tr.classList.add('saved');
-    setTimeout(() => tr.classList.remove('saved'), CZAS_BLYSKU_MS);
+    tr.classList.add('zapisano');
+    setTimeout(() => tr.classList.remove('zapisano'), CZAS_BLYSKU_MS);
   }
 
   /*
@@ -1440,6 +1544,12 @@
   */
   document.addEventListener('dane-zadania-zmienione', przeladujZadania);
   document.addEventListener('dane-projekty-zmienione', przeladujProjekty);
+
+  // Naglowek karty (telefon): jeden handler na cala liste zamiast osobnego na kazda karte.
+  elWiersze.addEventListener('click', (e) => {
+    const przycisk = e.target.closest('.przelacznik-karty');
+    if (przycisk) przelaczKarte(przycisk.closest('tr'));
+  });
 
   // Jeden handler na cala glowke tabeli zamiast osobnego na kazdy naglowek.
   elNaglowki.addEventListener('click', (e) => {

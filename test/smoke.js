@@ -137,6 +137,7 @@ function zaladujReguly() {
     'reguly-dziennika.js',
     'reguly-statystyk.js',
     'pola-dziennika.js',
+    'pola-zadan.js',
   ]) {
     const kod = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
     vm.runInContext(kod, sandbox, { filename: plik });
@@ -149,7 +150,7 @@ function zaladujReguly() {
     wykonanym w tym samym kontekscie.
   */
   return vm.runInContext(
-    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika })',
+    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan })',
     sandbox
   );
 }
@@ -1945,7 +1946,37 @@ async function testujHigieneCss() {
   // Komentarze potrafia zawierac slowo "display" w opisie - wycinamy je przed analiza.
   const bezKomentarzy = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+  /*
+    JEDYNY WYJATEK: karty zadan na telefonie. Tam <tr> dostaje display: flex,
+    czyli przestaje byc wierszem tabeli - nie ma ukladu kolumn, ktory komorka
+    moglaby rozjechac. Wyjatek obejmuje wylacznie blok TELEFON, wylacznie
+    selektory zaczynajace sie od tabeli z ponizszej listy i tylko wtedy, gdy ten
+    sam blok faktycznie zmienia jej wiersze na flex. Ta sama regula poza blokiem
+    TELEFON (czyli na komputerze) dalej oblewa.
+  */
+  const TABELE_KART = ['#tabela-zadan'];
+  const poczatekTelefonu = bezKomentarzy.indexOf('@media (max-width: 760px)');
+  let koniecTelefonu = -1;
+  if (poczatekTelefonu >= 0) {
+    let glebokosc = 0;
+    for (let k = bezKomentarzy.indexOf('{', poczatekTelefonu); k < bezKomentarzy.length; k++) {
+      if (bezKomentarzy[k] === '{') glebokosc++;
+      if (bezKomentarzy[k] === '}' && --glebokosc === 0) {
+        koniecTelefonu = k;
+        break;
+      }
+    }
+  }
+  const blokTelefonu = poczatekTelefonu < 0 ? '' : bezKomentarzy.slice(poczatekTelefonu, koniecTelefonu + 1);
+  const wierszJestKarta = (tabela) =>
+    [...blokTelefonu.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(
+      (m) =>
+        m[1].split(',').map((x) => x.trim()).includes(`${tabela} tbody tr`) &&
+        /(?:^|;)\s*display\s*:\s*flex/.test(m[2])
+    );
+
   const podejrzane = [];
+  const wyjatki = [];
   for (const dopasowanie of bezKomentarzy.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selektor = dopasowanie[1].trim();
     const tresc = dopasowanie[2];
@@ -1957,12 +1988,25 @@ async function testujHigieneCss() {
     if (!display) continue;
 
     const wartosc = display[1].trim();
-    if (wartosc !== 'table-cell' && wartosc !== 'none') {
-      podejrzane.push(`${selektor} { display: ${wartosc} }`);
+    if (wartosc === 'table-cell' || wartosc === 'none') continue;
+
+    const wTelefonie = dopasowanie.index > poczatekTelefonu && dopasowanie.index < koniecTelefonu;
+    const tabela = TABELE_KART.find((t) =>
+      selektor.split(',').every((x) => x.trim().startsWith(t + ' '))
+    );
+    if (poczatekTelefonu >= 0 && wTelefonie && tabela && wierszJestKarta(tabela)) {
+      wyjatki.push(selektor);
+      continue;
     }
+    podejrzane.push(`${selektor} { display: ${wartosc} }`);
   }
 
   sprawdzListe('zadna regula nie zmienia trybu wyswietlania komorki tabeli', [], podejrzane);
+  sprawdz(
+    'wyjatek dla kart zadan dziala tylko dlatego, ze wiersz na telefonie jest flexem',
+    wyjatki.length > 0 && wierszJestKarta('#tabela-zadan'),
+    wyjatki.join(' | ')
+  );
 }
 
 /*
@@ -2909,6 +2953,129 @@ async function testujKarteDnia(reguly) {
   sprawdzListe('pozostale wpisy tego dnia sa wymienione', dzien.inne, [7, 5]);
   const pusty = p.wpisDnia(lista, '2026-12-12');
   sprawdz('dzien bez wpisu: brak wpisu, brak innych', pusty.wpis === null && pusty.inne.length === 0);
+}
+
+/*
+  Zadania: wiersz tabeli i karta na telefonie to TEN SAM <tr>, zbudowany z listy
+  polaZadan.KOLUMNY. Pilnujemy trzech rzeczy:
+  - kolejnosc i podpisy z listy zgadzaja sie z naglowkami w index.html
+    (karta bierze podpisy z listy, tabela z HTML-a - porownujemy pary pole=podpis,
+    wiec zamiana dwoch pol miejscami tez oblewa, nie tylko zmiana liczby),
+  - zadania.js buduje wiersz petla po tej liscie, a nie wlasna kopia kolumn,
+  - kazdy `typ` i kazde zrodlo `opcje` z listy ma w zadania.js swojego budowniczego.
+*/
+async function testujKolejnoscKolumnZadan(reguly) {
+  sekcja('ZADANIA: KOLEJNOSC KOLUMN KONTRA NAGLOWKI I KARTA');
+
+  const { polaZadan: p } = reguly;
+  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'index.html'), 'utf8');
+  const thead = html.slice(html.indexOf('<thead'), html.indexOf('</thead>'));
+  // Filtr odsiewa sam znacznik <thead>, ktory tez zaczyna sie od "<th".
+  const komorkiNaglowka = thead
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split('<th')
+    .filter((k) => k.startsWith(' ') || k.startsWith('>') || k.startsWith('\n'));
+  const pary = komorkiNaglowka.map((k) => {
+    const kolumna = /data-kolumna="([^"]+)"/.exec(k);
+    const tekst = k.slice(k.indexOf('>') + 1).replace(/<[\s\S]*$/, '').trim();
+    return kolumna ? `${kolumna[1]}=${tekst}` : '(akcje)';
+  });
+
+  sprawdzListe(
+    'kolumny wiersza (pole=podpis) zgadzaja sie z naglowkami tabeli: kolejnosc i tekst',
+    [...p.KOLUMNY.map((k) => `${k.pole}=${k.etykieta}`), '(akcje)'],
+    pary
+  );
+
+  const pola = p.KOLUMNY.map((k) => k.pole);
+  sprawdzListe('kazde pole naglowka karty istnieje w KOLUMNY', p.NAGLOWEK_KARTY.filter((x) => !pola.includes(x)), []);
+
+  const js = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', 'zadania.js'), 'utf8');
+  const cialo = (nazwa) => {
+    const i = js.indexOf(`function ${nazwa}(`);
+    return i < 0 ? '' : js.slice(i, js.indexOf('\n  function ', i + 1));
+  };
+  const cialoWiersza = cialo('zbudujWiersz');
+  sprawdz(
+    'zbudujWiersz() buduje komorki petla po polaZadan.KOLUMNY',
+    /for \(const k of polaZadan\.KOLUMNY\)/.test(cialoWiersza)
+  );
+  sprawdz(
+    'zbudujWiersz() nie wola budowniczych z reki (zadnej wlasnej listy kolumn)',
+    cialoWiersza !== '' && !/komorka(Id|Tekst|Select|Godzin|ZnacznikCzasu|Wyliczona)\(/.test(cialoWiersza)
+  );
+  sprawdz('zadania.js nie ma wlasnej listy KOLUMNY', !/const KOLUMNY\s*=\s*\[/.test(js));
+
+  // Budowniczowie i zrodla opcji: kazdy klucz z listy musi byc w mapie w zadania.js.
+  const klucze = (nazwa) => {
+    const i = js.indexOf(`const ${nazwa} = {`);
+    const blok = i < 0 ? '' : js.slice(i, js.indexOf('\n  };', i));
+    return [...blok.matchAll(/^\s{4}([a-z]+):/gm)].map((m) => m[1]);
+  };
+  const typy = [...new Set(p.KOLUMNY.map((k) => k.typ))];
+  const opcje = [...new Set(p.KOLUMNY.filter((k) => k.opcje).map((k) => k.opcje))];
+  sprawdzListe('kazdy typ kolumny ma budowniczego w KOMORKI', typy.filter((t) => !klucze('KOMORKI').includes(t)), []);
+  sprawdzListe('kazde zrodlo opcji ma wpis w OPCJE', opcje.filter((o) => !klucze('OPCJE').includes(o)), []);
+  sprawdzListe(
+    'kazde pole naglowka karty ma swoj opis w CZESCI_NAGLOWKA',
+    p.NAGLOWEK_KARTY.filter((x) => !klucze('CZESCI_NAGLOWKA').includes(x)),
+    []
+  );
+  sprawdz(
+    'lista wyboru ma zawsze zrodlo opcji, a pole bez listy go nie ma',
+    p.KOLUMNY.every((k) => (k.typ === 'wybor') === Boolean(k.opcje))
+  );
+
+  const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
+  sprawdz(
+    'index.html laduje pola-zadan.js przed zadania.js',
+    skrypty.includes('pola-zadan.js') && skrypty.indexOf('pola-zadan.js') < skrypty.indexOf('zadania.js'),
+    skrypty.join(', ')
+  );
+
+  /*
+    Naglowek karty stoi w wierszu OSTATNI. Reguly td:first-child w style.css
+    (zadanie zablokowane, wiersz spoza filtrow) maja trafiac w pierwsza kolumne
+    tabeli, a nie w ukryta na komputerze komorke karty.
+  */
+  sprawdz(
+    'naglowek karty dokladany po akcjach, na koncu wiersza',
+    /tr\.append\(komorkaAkcji\(z\), komorkaKarty\(z\)\);/.test(cialoWiersza)
+  );
+
+  /*
+    Blysk po zapisie: klasa dodawana przez zadania.js musi miec regule w CSS.
+    Przy tlumaczeniu interfejsu (2.0.0) klasa w JS zmienila nazwe, a CSS nie -
+    i zielone potwierdzenie zapisu po cichu zniknelo.
+  */
+  const css = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'css', 'style.css'), 'utf8');
+  const blysk = /tr\.classList\.add\('([^']+)'\)/.exec(cialo('blysnijZapisem'));
+  sprawdz(
+    'klasa blysku po zapisie ma regule w style.css',
+    Boolean(blysk) && new RegExp(`tr\\.${blysk[1]}\\s+td\\s*\\{[^}]*animation`).test(css),
+    blysk ? blysk[1] : '(brak)'
+  );
+
+  // --- opis terminu w naglowku karty ---
+  const opis = (...a) => {
+    const o = p.opisTerminu(...a);
+    return o ? `${o.tekst}${o.poTerminie ? ' !' : ''}` : null;
+  };
+  sprawdzListe(
+    'opis terminu: przeterminowane, dzis, jutro, za kilka dni',
+    [opis(-1, false, '2026-12-12'), opis(-3, false, '2026-12-10'), opis(0, false, '2026-12-13'), opis(1, false, '2026-12-14'), opis(5, false, '2026-12-18')],
+    ['1 day overdue !', '3 days overdue !', 'due today', 'due tomorrow', 'due in 5 days']
+  );
+  sprawdzListe(
+    'opis terminu: godzina przy dzis i jutro',
+    [opis(0, false, '2026-12-13T14:30'), opis(1, false, '2026-12-14T09:00')],
+    ['due today 14:30', 'due tomorrow 09:00']
+  );
+  sprawdzListe(
+    'opis terminu: brak terminu i zadanie zrobione - nic',
+    [opis(null, false, null), opis(-4, true, '2026-12-09'), opis(2, true, '2026-12-15')],
+    [null, null, null]
+  );
 }
 
 async function testujDatyCalodzienne(reguly) {
@@ -4073,6 +4240,7 @@ async function main() {
     await testujAtrybuty();
     await testujKolejnoscKolumnDziennika(reguly);
     await testujKarteDnia(reguly);
+    await testujKolejnoscKolumnZadan(reguly);
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
     await testujDomyslneOgraniczenie(reguly);
