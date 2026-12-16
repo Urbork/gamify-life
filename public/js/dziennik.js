@@ -26,7 +26,6 @@
 
   const elWiersze = document.getElementById('wiersze');
   const elNaglowki = document.getElementById('naglowki');
-  const elStatus = document.getElementById('status');
   const elPodsumowanie = document.getElementById('podsumowanie');
   const elDodaj = document.getElementById('przycisk-dodaj');
   const elEksport = document.getElementById('przycisk-eksport');
@@ -1097,7 +1096,13 @@
   async function usunWpis(id) {
     const w = wpisy.get(id);
     const etykieta = w && w.data ? `from ${w.data}` : `#${id}`;
-    if (!confirm(`Delete entry ${etykieta}? This cannot be undone.`)) return;
+    const tak = await okna.potwierdz({
+      tytul: 'Delete entry?',
+      tresc: `Entry ${etykieta} will be deleted. This cannot be undone.`,
+      tak: 'Delete',
+      niebezpieczne: true,
+    });
+    if (!tak) return;
 
     try {
       await api.usun(`/api/dziennik/${id}`);
@@ -1133,19 +1138,9 @@
   // Interfejs pomocniczy
   // ==========================================================================
 
-  let timerStatusu = null;
-
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + (typ || '');
-    clearTimeout(timerStatusu);
-    timerStatusu = setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   function odswiezPodsumowanie() {
@@ -1277,7 +1272,11 @@
   }
 
   async function zmienNazweWartosci(poz) {
-    const nowa = prompt(`New name for „${poz.nazwa}":`, poz.nazwa);
+    const nowa = await okna.zapytaj({
+      tytul: 'Rename',
+      tresc: `New name for „${poz.nazwa}". Journal entries that use it are updated too.`,
+      wartosc: poz.nazwa,
+    });
     if (nowa === null || nowa.trim() === '' || nowa.trim() === poz.nazwa) return;
 
     try {
@@ -1295,11 +1294,15 @@
   }
 
   async function usunZeSlownika(poz) {
-    const potwierdzenie =
-      `Remove „${poz.nazwa}" from the pick list?\n\n` +
-      'Existing journal entries WILL stay untouched — the name only disappears from the list, ' +
-      'so filtering by it will no longer be possible.';
-    if (!confirm(potwierdzenie)) return;
+    const tak = await okna.potwierdz({
+      tytul: `Remove „${poz.nazwa}" from the pick list?`,
+      tresc:
+        'Existing journal entries WILL stay untouched — the name only disappears from the list, ' +
+        'so filtering by it will no longer be possible.',
+      tak: 'Remove',
+      niebezpieczne: true,
+    });
+    if (!tak) return;
 
     try {
       await api.usun(`${POLA_WYBORU[poleWyboru].endpoint}/${poz.id}`);
@@ -1558,16 +1561,18 @@
   });
 
   // Klikniecie poza panelem go zamyka. Klikniecie w komorke wyboru obslugujemy
-  // osobno (otwiera panel dla innego wiersza), wiec je tu pomijamy.
+  // osobno (otwiera panel dla innego wiersza), wiec je tu pomijamy. Okno z pytaniem
+  // (np. "Remove from the pick list?") lezy poza panelem, ale panelu nie zamyka.
   document.addEventListener('mousedown', (e) => {
-    if (elPanelWyboru.hidden) return;
+    if (elPanelWyboru.hidden || okna.jestOtwarte()) return;
     if (elPanelWyboru.contains(e.target)) return;
     if (e.target.closest('.komorka-wyboru, .otworz-liste')) return;
     zamknijPanelWyboru();
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !elPanelWyboru.hidden) zamknijPanelWyboru();
+    // Escape w otwartym oknie zamyka tylko okno.
+    if (e.key === 'Escape' && !elPanelWyboru.hidden && !okna.jestOtwarte()) zamknijPanelWyboru();
   });
 
   elNaglowki.addEventListener('click', (e) => {

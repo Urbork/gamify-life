@@ -25,23 +25,12 @@
   let plakietkiStanow = {};
 
   const elWiersze = document.getElementById('wiersze');
-  const elStatus = document.getElementById('status');
   const elPodsumowanie = document.getElementById('podsumowanie');
   const elDodaj = document.getElementById('przycisk-dodaj');
 
-  let timerStatusu = null;
-
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + (typ || '');
-    clearTimeout(timerStatusu);
-    timerStatusu = setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   // ==========================================================================
@@ -303,11 +292,16 @@
       pomyslec, ze usuwa sie je razem z projektem. Klucz obcy ma ON DELETE
       SET NULL, wiec zadania zostaja i tylko traca przypisanie.
     */
-    const opis =
-      ile > 0
-        ? `Delete project „${p.nazwa}"?\n\n${ile} ${ile === 1 ? 'task will be' : 'tasks will be'} UNLINKED, but NOT deleted — they stay as loose tasks.`
-        : `Delete project „${p ? p.nazwa : id}"?`;
-    if (!confirm(opis)) return;
+    const tak = await okna.potwierdz({
+      tytul: `Delete project „${p ? p.nazwa : id}"?`,
+      tresc:
+        ile > 0
+          ? `${ile} ${ile === 1 ? 'task will be' : 'tasks will be'} UNLINKED, but NOT deleted — they stay as loose tasks.`
+          : 'The project has no tasks.',
+      tak: 'Delete',
+      niebezpieczne: true,
+    });
+    if (!tak) return;
 
     try {
       await api.usun(`/api/projekty/${id}`);

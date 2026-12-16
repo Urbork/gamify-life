@@ -35,7 +35,6 @@
   const elOdrzucone = document.getElementById('import-odrzucone');
   const elZatwierdz = document.getElementById('przycisk-zatwierdz-import');
   const elAnuluj = document.getElementById('przycisk-anuluj-import');
-  const elStatus = document.getElementById('status');
 
   // Lista wyboru profilu - jest tylko tam, gdzie profil da sie wybrac (strona zadan).
   const elProfil = document.getElementById('profil-importu');
@@ -77,23 +76,9 @@
   */
   let profilPodgladu = null;
 
-  /*
-    Komunikat znika sam, jak w zadaniach i dzienniku: na telefonie jest okienkiem
-    nad dolnym paskiem i bez tego zaslanialby dol strony. Bledy zostaja dluzej.
-  */
-  let timerStatusu = null;
-
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + (typ || '');
-    clearTimeout(timerStatusu);
-    timerStatusu = setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   function schowajPanel() {

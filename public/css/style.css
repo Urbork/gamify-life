@@ -1425,6 +1425,99 @@ td.duplikat-daty {
   font-size: 12px;
 }
 
+/* --- okna i dymki (okna.js) -------------------------------------------------
+  Okno zamiast confirm()/prompt() i dymek z `title` na ekranie dotykowym. Oba
+  powstaja dopiero na zadanie, wiec na komputerze bez otwartego okna strona
+  wyglada jak wczesniej. Kolory: tylko pary z testu kontrastu (przycisk to tekst
+  --tlo na tle --alarm / --akcent - ta sama para co --alarm / --akcent na --tlo).
+*/
+.okno {
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 420px;
+  padding: 20px;
+  border: 1px solid var(--ramka);
+  border-radius: 14px;
+  background: var(--tlo);
+  color: var(--tekst);
+  box-shadow: 0 12px 40px var(--cien);
+}
+
+.okno::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.okno h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  /* Nazwa wpisana przez uzytkownika potrafi byc dluga i bez spacji. */
+  overflow-wrap: anywhere;
+}
+
+.okno p {
+  margin: 0 0 16px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.okno input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 6px 8px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: 8px;
+  background: var(--tlo);
+  color: var(--tekst);
+  font: inherit;
+}
+
+.okno-przyciski {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.okno-przyciski button {
+  padding: 6px 14px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: 8px;
+  background: var(--tlo);
+  color: var(--tekst);
+}
+
+.okno-przyciski .przycisk-glowny-okna {
+  border-color: var(--akcent);
+  background: var(--akcent);
+  color: var(--tlo);
+}
+
+/* Czerwony przycisk: odroznia "usun na zawsze" od zwyklego "OK". */
+.okno-przyciski .przycisk-niebezpieczny {
+  border-color: var(--alarm);
+  background: var(--alarm);
+  color: var(--tlo);
+}
+
+.dymek {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border: 1px solid var(--ramka);
+  border-radius: 10px;
+  background: var(--tlo);
+  color: var(--tekst);
+  box-shadow: 0 4px 16px var(--cien);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.dymek[hidden] {
+  display: none;
+}
+
 /* --- menu "wiecej" w naglowku -------------------------------------------------
   Na szerokim ekranie przycisk ⋯ nie istnieje, a pojemnik akcji ma display: contents:
   jego przyciski staja sie zwyklymi elementami paska, wiec uklad jest taki jak przed
@@ -2162,6 +2255,30 @@ td.duplikat-daty {
     content: ' Delete';
   }
 
+  /* --- okno z pytaniem: przyciski po rowno, w zasiegu kciuka ---------------- */
+
+  .okno-przyciski button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /*
+    Wskazowka XP w karcie zadania. Komorki trudnosci i czasu to listy wyboru -
+    dotkniecie otwiera liste, wiec dymek z `title` nie mialby kiedy sie pokazac.
+    W rozwinietej karcie tresc `title` stoi zatem pod polem, na stale.
+  */
+  #tabela-zadan tbody tr[data-rozwiniete] td.brak-danych-xp {
+    flex-wrap: wrap;
+  }
+
+  #tabela-zadan tbody tr[data-rozwiniete] td.brak-danych-xp::after {
+    content: attr(title);
+    flex-basis: 100%;
+    padding-bottom: 6px;
+    font-size: 14px;
+    color: var(--uwaga);
+  }
+
   /* --- projekty: karty zamiast tabeli -------------------------------------- */
 
   /*
@@ -2432,5 +2549,19 @@ td.duplikat-daty {
 @media (hover: none) {
   .akcje-wyboru button {
     opacity: 1;
+  }
+
+  /*
+    Dymki z `title` (okna.js). iOS Safari wysyla zdarzenie click tylko dla
+    elementow, ktore wygladaja na klikalne - cursor: pointer to wlasnie ten sygnal.
+    Kropkowane podkreslenie mowi, ze naglowek ma wyjasnienie.
+  */
+  [title] {
+    cursor: pointer;
+  }
+
+  th[title]:not([data-kolumna]) {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
   }
 }

@@ -66,7 +66,6 @@
 
   const elWiersze = document.getElementById('wiersze');
   const elNaglowki = document.getElementById('naglowki');
-  const elStatus = document.getElementById('status');
   const elPodsumowanie = document.getElementById('podsumowanie');
   const elDodaj = document.getElementById('przycisk-dodaj');
   const elEksport = document.getElementById('przycisk-eksport');
@@ -1048,7 +1047,13 @@
   async function usunZadanie(id) {
     const z = zadania.get(id);
     const etykieta = z && z.nazwa ? `„${z.nazwa}”` : `untitled (#${id})`;
-    if (!confirm(`Delete task ${etykieta}? This cannot be undone.`)) return;
+    const tak = await okna.potwierdz({
+      tytul: 'Delete task?',
+      tresc: `Task ${etykieta} will be deleted. This cannot be undone.`,
+      tak: 'Delete',
+      niebezpieczne: true,
+    });
+    if (!tak) return;
 
     try {
       await api.usun(`/api/zadania/${id}`);
@@ -1143,20 +1148,9 @@
   // Interfejs pomocniczy
   // ==========================================================================
 
-  let timerStatusu = null;
-
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + (typ || '');
-    clearTimeout(timerStatusu);
-    // Bledy zostaja na dluzej - warto je przeczytac.
-    timerStatusu = setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   function odswiezPodsumowanie() {
@@ -1460,6 +1454,9 @@
     a nie <input>.
   */
   function piszeGdzieIndziej() {
+    // Otwarte okno (np. "Delete task?") ma fokus na swoim przycisku - 'n' nie moze
+    // pod nim dodac zadania.
+    if (okna.jestOtwarte()) return true;
     const el = document.activeElement;
     if (!el) return false;
     if (el.isContentEditable) return true;
