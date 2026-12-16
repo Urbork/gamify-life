@@ -3160,27 +3160,165 @@ async function testujKolejnoscKolumnProjektow(reguly) {
   Pilnujemy: kazdy modul, ktory pisze do #status, robi to przez pokazStatus(),
   a pokazStatus() ma setTimeout, ktory komunikat czysci.
 */
-async function testujZnikanieKomunikatow() {
-  sekcja('KOMUNIKATY ZNIKAJA SAME (TELEFON: OKIENKO NAD PASKIEM)');
+/*
+  Okna, komunikaty i dymki (okna.js).
 
-  const katalog = path.join(KATALOG_PROJEKTU, 'public', 'js');
-  const bezTimera = [];
-  const pozaFunkcja = [];
-  let modulow = 0;
-  for (const plik of fs.readdirSync(katalog).filter((f) => f.endsWith('.js')).sort()) {
-    const js = fs.readFileSync(path.join(katalog, plik), 'utf8');
-    if (!/getElementById\('status'\)/.test(js)) continue;
-    modulow++;
-    const i = js.indexOf('function pokazStatus(');
-    const cialo = i < 0 ? '' : js.slice(i, js.indexOf('\n  }\n', i));
-    if (!/setTimeout\(/.test(cialo) || !/textContent = ''/.test(cialo)) bezTimera.push(plik);
-    // Zapis do #status poza pokazStatus() omijalby timer.
-    const reszta = i < 0 ? js : js.slice(0, i) + js.slice(i + cialo.length);
-    if (/elStatus\.textContent = (?!'')/.test(reszta)) pozaFunkcja.push(plik);
+  Najgrozniejszy blad tego etapu jest cichy: `if (!okna.potwierdz(...)) return;`
+  bez `await` dostaje Promise, ktory zawsze jest "prawdziwy" - usuwanie poszloby
+  BEZ pytania. Stad osobna asercja, ze kazde wywolanie okna jest czekane.
+*/
+async function testujOknaIKomunikaty() {
+  sekcja('OKNA, KOMUNIKATY I DYMKI (okna.js)');
+
+  const katalogJs = path.join(KATALOG_PROJEKTU, 'public', 'js');
+  const katalogStron = path.join(KATALOG_PROJEKTU, 'public');
+  const pliki = fs.readdirSync(katalogJs).filter((f) => f.endsWith('.js')).sort();
+  const zrodla = Object.fromEntries(pliki.map((f) => [f, fs.readFileSync(path.join(katalogJs, f), 'utf8')]));
+  // Komentarze (blokowe i calolinijkowe) opisuja stare confirm() - nie licza sie jako kod.
+  const bezKomentarzy = (js) => js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  // --- 1. systemowe okna zniknely ---------------------------------------------
+  const systemowe = [];
+  for (const [plik, js] of Object.entries(zrodla)) {
+    for (const m of bezKomentarzy(js).matchAll(/(?<![\w$.])(?:window\.)?(confirm|prompt|alert)\s*\(/g)) {
+      systemowe.push(`${plik}: ${m[1]}()`);
+    }
   }
-  sprawdz('sa moduly piszace do #status', modulow >= 5, String(modulow));
-  sprawdzListe('kazdy pokazStatus() czysci komunikat po czasie', bezTimera, []);
-  sprawdzListe('nikt nie pisze do #status z pominieciem pokazStatus()', pozaFunkcja, []);
+  sprawdzListe('zaden modul nie wola confirm(), prompt() ani alert()', systemowe, []);
+
+  // --- 2. kazde okno jest czekane (await) --------------------------------------
+  const bezAwait = [];
+  let wywolanOkien = 0;
+  for (const [plik, js] of Object.entries(zrodla)) {
+    if (plik === 'okna.js') continue;
+    for (const m of bezKomentarzy(js).matchAll(/(\bawait\s+)?okna\.(potwierdz|zapytaj)\(/g)) {
+      wywolanOkien++;
+      if (!m[1]) bezAwait.push(`${plik}: okna.${m[2]}`);
+    }
+  }
+  sprawdz('moduly uzywaja okien (7 miejsc po confirm/prompt)', wywolanOkien >= 7, String(wywolanOkien));
+  sprawdzListe('kazde okna.potwierdz()/zapytaj() jest poprzedzone await', bezAwait, []);
+
+  // --- 3. tylko okna.js pisze do #status -----------------------------------------
+  const pisza = pliki.filter((f) => /getElementById\('status'\)/.test(zrodla[f]));
+  sprawdzListe('tylko okna.js siega po #status', pisza, ['okna.js']);
+  const wlasnyStatus = [];
+  let pokazStatusow = 0;
+  for (const [plik, js] of Object.entries(zrodla)) {
+    const i = js.indexOf('function pokazStatus(');
+    if (i < 0) continue;
+    pokazStatusow++;
+    const cialo = js.slice(i, js.indexOf('\n  }\n', i));
+    if (!/okna\.komunikat\(tekst, typ\)/.test(cialo) || /setTimeout|textContent/.test(cialo)) wlasnyStatus.push(plik);
+  }
+  sprawdz('szesc modulow ma pokazStatus()', pokazStatusow === 6, String(pokazStatusow));
+  sprawdzListe('kazdy pokazStatus() tylko przekazuje do okna.komunikat()', wlasnyStatus, []);
+
+  // --- 4. kolejnosc skryptow na stronach ------------------------------------------
+  const zlaKolejnosc = [];
+  const stronyZOknami = [];
+  for (const strona of fs.readdirSync(katalogStron).filter((f) => f.endsWith('.html')).sort()) {
+    const html = fs.readFileSync(path.join(katalogStron, strona), 'utf8');
+    const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
+    const iOkna = skrypty.indexOf('okna.js');
+    if (/id="status"/.test(html) && iOkna < 0) zlaKolejnosc.push(`${strona}: ma #status, nie laduje okna.js`);
+    if (iOkna >= 0) stronyZOknami.push(strona);
+    skrypty.forEach((s, i) => {
+      if (s === 'okna.js' || !zrodla[s] || !/\bokna\./.test(bezKomentarzy(zrodla[s]))) return;
+      if (iOkna < 0 || iOkna > i) zlaKolejnosc.push(`${strona}: ${s} przed okna.js`);
+    });
+  }
+  sprawdz('piec stron laduje okna.js', stronyZOknami.length === 5, stronyZOknami.join(', '));
+  sprawdzListe('okna.js stoi przed kazdym modulem, ktory go uzywa', zlaKolejnosc, []);
+
+  // --- 5. skroty i panele milcza przy otwartym oknie ------------------------------
+  const bezStrazy = [];
+  const zad = zrodla['zadania.js'];
+  const iSkrot = zad.indexOf('function piszeGdzieIndziej(');
+  if (!/okna\.jestOtwarte\(\)/.test(zad.slice(iSkrot, zad.indexOf('\n  }\n', iSkrot)))) {
+    bezStrazy.push('zadania.js: piszeGdzieIndziej (klawisz n pod oknem dodalby zadanie)');
+  }
+  const dz = zrodla['dziennik.js'];
+  const iMysz = dz.indexOf("document.addEventListener('mousedown'");
+  if (iMysz < 0 || !/okna\.jestOtwarte\(\)/.test(dz.slice(iMysz, dz.indexOf('\n  });\n', iMysz)))) {
+    bezStrazy.push('dziennik.js: klikniecie w okno zamykaloby panel wyboru');
+  }
+  const linijkaEscape = dz.split('\n').find((l) => /Escape/.test(l) && /zamknijPanelWyboru\(\)/.test(l)) || '';
+  if (!/okna\.jestOtwarte\(\)/.test(linijkaEscape)) bezStrazy.push('dziennik.js: Escape w oknie zamykalby panel wyboru');
+  sprawdzListe('skroty i panele sprawdzaja okna.jestOtwarte()', bezStrazy, []);
+
+  // --- 6. okna.js w piaskownicy: komunikat i decyzja o dymku -----------------------
+  const elStatus = { textContent: '', className: 'status' };
+  const zegary = [];
+  const skasowane = [];
+  const sandbox = {
+    document: {
+      addEventListener() {},
+      getElementById: (id) => (id === 'status' ? elStatus : null),
+    },
+    // Bez matchMedia: dymki sie nie wlaczaja, testujemy czysta funkcje czyDymek().
+    window: {},
+    setTimeout: (fn, ms) => zegary.push({ fn, ms }) && zegary.length,
+    clearTimeout: (id) => skasowane.push(id),
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(zrodla['okna.js'], sandbox, { filename: 'okna.js' });
+  const okna = vm.runInContext('okna', sandbox);
+
+  okna.komunikat('saved', 'ok');
+  sprawdz('komunikat trafia do #status', elStatus.textContent === 'saved' && elStatus.className === 'status ok');
+  sprawdz('komunikat ok znika po 1,5 s', zegary.length === 1 && zegary[0].ms === 1500, JSON.stringify(zegary.map((z) => z.ms)));
+  okna.komunikat('boom', 'blad');
+  sprawdz('blad wisi 8 s', zegary.length === 2 && zegary[1].ms === 8000);
+  sprawdz('nowy komunikat kasuje zegar poprzedniego (jeden wspolny zegar)', skasowane.includes(1), JSON.stringify(skasowane));
+  zegary[1].fn();
+  sprawdz('po czasie #status jest pusty', elStatus.textContent === '' && elStatus.className === 'status');
+
+  /*
+    Atrapy elementow: closest() dziala na podzbiorze selektorow, z ktorego
+    sklada sie okna.AKCJA (tag, [atrybut], [atrybut="wartosc"], tag[atrybut]).
+  */
+  function pasuje(el, czesc) {
+    const m = /^(\w*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/.exec(czesc.trim());
+    if (!m) throw new Error(`atrapa nie zna selektora: ${czesc}`);
+    if (m[1] && m[1] !== el.tag) return false;
+    if (m[2] && !(m[2] in el.atr)) return false;
+    if (m[3] !== undefined && el.atr[m[2]] !== m[3]) return false;
+    return true;
+  }
+  function atrapa(tag, atr = {}, rodzic = null) {
+    const el = { tag, atr, rodzic };
+    el.getAttribute = (n) => (n in atr ? atr[n] : null);
+    el.closest = (sel) => {
+      for (let x = el; x; x = x.rodzic) if (sel.split(',').some((c) => pasuje(x, c))) return x;
+      return null;
+    };
+    return el;
+  }
+  const PODPOWIEDZ = 'Fill in difficulty and time to count XP for this task.';
+  const tdXp = atrapa('td', { title: PODPOWIEDZ });
+  const lista = atrapa('select', {}, tdXp);
+  const thOpis = atrapa('th', { title: 'Days with an entry' });
+  const napisWTh = atrapa('span', {}, thOpis);
+  const thSort = atrapa('th', { title: 'Sort', 'data-kolumna': 'data' });
+  const przycisk = atrapa('button', { title: 'Delete' });
+  const nazwa = atrapa('td', { title: 'x', contenteditable: 'true' });
+  const pustyTytul = atrapa('td', { title: '' });
+
+  const przypadki = [
+    ['komorka z title, dotknieta wprost', tdXp, tdXp, true],
+    ['napis w naglowku z wyjasnieniem', napisWTh, thOpis, true],
+    ['lista wyboru w komorce z title (otwiera liste)', lista, tdXp, false],
+    ['naglowek sortujacy (sortuje)', thSort, thSort, false],
+    ['przycisk z title (wykonuje akcje)', przycisk, przycisk, false],
+    ['pole edytowane w miejscu', nazwa, nazwa, false],
+    ['pusty title', pustyTytul, pustyTytul, false],
+    ['brak elementu z title', lista, null, false],
+  ];
+  const zle = przypadki
+    .filter(([, cel, zTytulem, oczekiwane]) => okna.czyDymek(cel, zTytulem) !== oczekiwane)
+    .map(([opis]) => opis);
+  sprawdzListe('dymek tylko na elementach, ktore same niczego nie robia', zle, []);
 }
 
 async function testujDatyCalodzienne(reguly) {
@@ -4347,7 +4485,7 @@ async function main() {
     await testujKarteDnia(reguly);
     await testujKolejnoscKolumnZadan(reguly);
     await testujKolejnoscKolumnProjektow(reguly);
-    await testujZnikanieKomunikatow();
+    await testujOknaIKomunikaty();
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
     await testujDomyslneOgraniczenie(reguly);

@@ -130,9 +130,32 @@ w szerokości ekranu. Wysokość zakładek statystyk: Consistency 2275 → 1590 
 3656 → 2345, Tasks 3229 → 2386, Progress 1829 → 1231; Postać 2186 → 1759. Pola 16 px,
 0 miejsc do dotknięcia poniżej 44 px na wszystkich pięciu stronach.
 
+- [x] **Własne okienka zamiast `confirm()`/`prompt()`** (etap 5) — wspólny moduł `public/js/okna.js`,
+      ładowany przez każdą stronę przed jej modułami. Usuwanie zadania, wpisu, projektu, pozycji
+      ze słownika, reset punktów i cofnięcie zakupu pytają w okienku z czerwonym przyciskiem dla
+      operacji, której nie da się cofnąć; fokus stoi wtedy na Cancel, więc Enter niczego nie usuwa.
+      Cancel, Escape i dotknięcie tła zamykają okno bez zmian. Zmiana nazwy w słowniku dziennika
+      to okienko z polem tekstowym (16 px) zamiast systemowego `prompt()`
+- [x] Skróty klawiszowe zadań i panel wyboru w dzienniku milczą, gdy okienko jest otwarte —
+      inaczej „n” pod pytaniem „Delete task?” dodałoby zadanie, a Escape zamknąłby panel
+- [x] **Jeden komunikat w `#status`** (`okna.komunikat()`) zamiast sześciu kopii: jeden wspólny
+      zegar (wcześniej zegar zadań potrafił skasować świeży komunikat importu), dotknięcie
+      komunikatu go chowa
+- [x] **Dymki `title` na ekranie dotykowym** — dotknięcie elementu z wyjaśnieniem, który sam
+      niczego nie robi (wiersz zasad XP, nagłówek z opisem), pokazuje treść w dymku; przyciski,
+      pola, listy i nagłówki sortujące działają jak dotąd. W rozwiniętej karcie zadania wskazówka
+      „Fill in difficulty and time to count XP” stoi na stałe pod polami trudności i czasu
+      (to listy wyboru — dotknięcie otwiera listę, więc dymek nie miałby kiedy się pokazać)
+
+Pomiar etapu 5 (390 × 844): bez otwartego okna strony bez zmian — szerokość 390 px na
+wszystkich pięciu, pola 16 px, 0 miejsc do dotknięcia poniżej 44 px (przed i po identycznie).
+Okienko: 358 px (16 px marginesu z każdej strony), przyciski 44 px wysokości po równo;
+pole zmiany nazwy 16 px. Na komputerze (1280 px) 0 różnych pikseli na pięciu stronach;
+okienko ma 420 px i stoi na środku.
+
 ### Infrastruktura
 - [x] Migracje wersjonowane przez `PRAGMA user_version` (10 migracji)
-- [x] Smoke test — 491 asercji, izolowana baza tymczasowa
+- [x] Smoke test — 503 asercje, izolowana baza tymczasowa
 - [x] Czyste reguły w osobnych plikach, testowane bez przeglądarki
 - [x] Codzienna kopia zapasowa CSV z rotacją
 - [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a): konsekwencja (serie,
@@ -148,6 +171,7 @@ było dużo.
 
 | Wersja | Co ją wyznacza |
 | --- | --- |
+| **2.6.0** | Interfejs na telefonie, etap 5: własne okienka zamiast `confirm()`/`prompt()`, jeden wspólny komunikat w `#status`, dymki `title` na ekranie dotykowym. Baza i API bez zmian, na komputerze bez zmian poza samym okienkiem — stąd MNIEJSZA |
 | **2.5.0** | Interfejs na telefonie, etap 4: projekty jako karty, statystyki i postać w szerokości ekranu, komunikaty znikają same. Na komputerze zmienione tylko stany projektów (angielskie etykiety, szersza kolumna) i znikający komunikat w nagłówku Postaci i Statystyk. Baza i API bez zmian — stąd MNIEJSZA |
 | **2.4.0** | Interfejs na telefonie, etap 3: zadania jako lista kart, wspólna lista pól zadania dla tabeli i karty, naprawiony błysk po zapisie. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
 | **2.3.0** | Interfejs na telefonie, etap 2: karta dnia w dzienniku, wspólna lista pól i wspólna droga zapisu dla tabeli i karty. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
@@ -161,7 +185,7 @@ było dużo.
 - [ ] Otworzyć PR dla gałęzi `feat/zadania-i-dziennik` (brakuje `gh` na maszynie)
 - [ ] Uzupełnić `KOLUMNY_IGNOROWANE` przy następnym eksporcie, jeśli dojdą kolumny
 - [ ] Rozważyć asercję pokrycia `wykryjSeparator` (import TSV nietestowany)
-- [ ] **Interfejs na telefonie, etap 5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0, etap 3 w 2.4.0, etap 4 w 2.5.0). Każdy etap na osobnej gałęzi
+- [x] **Interfejs na telefonie, etapy 1–5** (etap 1 w wersji 2.2.0, etap 2 w 2.3.0, etap 3 w 2.4.0, etap 4 w 2.5.0, etap 5 w 2.6.0). Każdy etap na osobnej gałęzi
       z PR-em; scalenie przez właściciela to zgoda na następny.
   - [x] 2: karta „Dziś” w dzienniku — wspólny kod tworzący pola dla tabeli i karty,
         test zgodności kolejności pól karty z kolumnami tabeli
@@ -172,7 +196,7 @@ było dużo.
   - [ ] Komputer: tabela zadań ucina etykiety z emoji w kolumnach o stałej szerokości
         („📋 Planne”, „➡️ Medi”, „📚 Knowledg”) — od tłumaczenia w 2.0.0. Do poprawy osobno,
         bo zmienia wygląd tabeli na komputerze
-  - [ ] 5: własne okienka zamiast `confirm()`/`prompt()`, wyjaśnienia z dymków `title` widoczne na dotyku
+  - [x] 5: własne okienka zamiast `confirm()`/`prompt()`, wyjaśnienia z dymków `title` widoczne na dotyku
 - [ ] **Widok podstawowy + okno szczegółów** (na telefonie: dziennik zrobiony w etapie 2 jako karta
       z „More fields”, zadania w etapie 3 jako rozwijane karty; na komputerze nadal otwarte) — lista pokazuje tylko pola używane
       codziennie (pobudka, sen, jakość snu, spokój); kliknięcie w wiersz otwiera okno
@@ -212,6 +236,8 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 
 | Decyzja | Gdzie | Dlaczego |
 | --- | --- | --- |
+| Okna tylko przez `await okna.potwierdz()` / `okna.zapytaj()`, bez `confirm()`/`prompt()` | `public/js/okna.js`, moduły stron | Bez `await` warunek dostaje Promise, który zawsze jest „prawdziwy” — usuwanie poszłoby BEZ pytania. Systemowe okno na iPhonie pokazuje adres strony i nie odróżnia przycisku niszczącego. Pilnuje smoke test |
+| Tylko `okna.js` pisze do `#status` | `public/js/okna.js` | Kilka modułów na jednej stronie (zadania i import) pisało do tego samego `#status` z własnymi zegarami i kasowało sobie komunikaty. Pilnuje smoke test |
 | Router importu montowany **przed** globalnym `express.json()` | `server.js` | Inaczej jego własny limit 20 MB jest martwy i duże pliki dostają 413 |
 | Klasa `.slupek`, nie `.pasek`, dla słupków postępu | `public/css/style.css` | `.pasek` jest zajęta przez nagłówek strony — ponowne użycie rozwalało nagłówek na wszystkich stronach |
 | **Brak `UNIQUE`** na `dziennik.data` | `db/migracje.js` | Import idzie w jednej transakcji; jedna kolizja wywracałaby cały zapis zamiast go poprawić |

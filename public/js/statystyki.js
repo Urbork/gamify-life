@@ -13,7 +13,6 @@
   'use strict';
 
   const elTresc = document.getElementById('tresc');
-  const elStatus = document.getElementById('status');
 
   /*
     Etykiety pol refleksyjnych. Nazwy kolumn w bazie zostaja polskie (wdziecznosc,
@@ -855,20 +854,9 @@
     }
   }
 
-  /*
-    Komunikat znika sam, jak na pozostalych stronach: na telefonie jest okienkiem
-    nad dolnym paskiem i bez tego zaslanialby na stale dol kazdej zakladki.
-  */
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + typ;
-    setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   start();

@@ -19,7 +19,6 @@
   const elNazwa = document.getElementById('nazwa-zakupu');
   const elKoszt = document.getElementById('koszt-zakupu');
   const elAtrybuty = document.getElementById('atrybuty');
-  const elStatus = document.getElementById('status');
 
   // Formatowanie liczb idzie za jezykiem interfejsu: "10,847", a nie "10 847".
   const liczba = (n) => Number(n).toLocaleString('en-GB');
@@ -32,24 +31,9 @@
     return e;
   }
 
-  /*
-    Komunikat znika sam, jak na pozostalych stronach: na telefonie jest okienkiem
-    nad dolnym paskiem i bez tego zaslanialby na stale dol strony (np. przycisk
-    cofniecia ostatniego zakupu). Bledy zostaja dluzej - warto je przeczytac.
-  */
-  let timerStatusu = null;
-
+  // Komunikat w #status: wspolny dla stron, zob. okna.js.
   function pokazStatus(tekst, typ) {
-    elStatus.textContent = tekst;
-    elStatus.className = 'status ' + (typ || '');
-    clearTimeout(timerStatusu);
-    timerStatusu = setTimeout(
-      () => {
-        elStatus.textContent = '';
-        elStatus.className = 'status';
-      },
-      typ === 'blad' ? 8000 : 1500
-    );
+    okna.komunikat(tekst, typ);
   }
 
   // ==========================================================================
@@ -339,7 +323,13 @@
   }
 
   async function resetujAtrybuty() {
-    if (!confirm('Reset all attribute points? You will assign them again.')) return;
+    const tak = await okna.potwierdz({
+      tytul: 'Reset attribute points?',
+      tresc: 'All assigned points return to the pool. You will assign them again.',
+      tak: 'Reset',
+      niebezpieczne: true,
+    });
+    if (!tak) return;
 
     try {
       await api.post('/api/atrybuty/reset', {});
@@ -409,7 +399,13 @@
   }
 
   async function cofnijZakup(zakup) {
-    if (!confirm(`Undo purchase „${zakup.nazwa}" for ${zakup.koszt}? The gold returns to your account.`)) return;
+    // Cofniecie zwraca zloto - nic nie ginie, wiec przycisk nie jest czerwony.
+    const tak = await okna.potwierdz({
+      tytul: 'Undo purchase?',
+      tresc: `„${zakup.nazwa}" for ${zakup.koszt}. The gold returns to your account.`,
+      tak: 'Undo',
+    });
+    if (!tak) return;
 
     try {
       await api.usun(`/api/zakupy/${zakup.id}`);
