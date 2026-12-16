@@ -32,9 +32,24 @@
     return e;
   }
 
+  /*
+    Komunikat znika sam, jak na pozostalych stronach: na telefonie jest okienkiem
+    nad dolnym paskiem i bez tego zaslanialby na stale dol strony (np. przycisk
+    cofniecia ostatniego zakupu). Bledy zostaja dluzej - warto je przeczytac.
+  */
+  let timerStatusu = null;
+
   function pokazStatus(tekst, typ) {
     elStatus.textContent = tekst;
     elStatus.className = 'status ' + (typ || '');
+    clearTimeout(timerStatusu);
+    timerStatusu = setTimeout(
+      () => {
+        elStatus.textContent = '';
+        elStatus.className = 'status';
+      },
+      typ === 'blad' ? 8000 : 1500
+    );
   }
 
   // ==========================================================================
@@ -127,7 +142,8 @@
     const sekcja = el('section');
     sekcja.appendChild(el('h2', null, 'How XP is calculated'));
 
-    const tabela = el('table');
+    // Klasa tylko dla telefonu: tam opis idzie pod nazwe ustawienia (style.css, blok TELEFON).
+    const tabela = el('table', 'tabela-zasad');
     const thead = el('thead');
     const trN = el('tr');
     trN.append(el('th', null, 'Setting'), el('th', 'liczbowa', 'Value'), el('th', null, 'Meaning'));

@@ -17,6 +17,12 @@
 
   const projekty = new Map();
   let stany = [];
+  /*
+    Etykiety i emoji stanow - te same co w zadaniach. W bazie stan zostaje
+    surowy ("Zrobione"), na liscie widac "✅ Done" (patrz slowniki.etykiety).
+  */
+  let etykietyStanow = {};
+  let plakietkiStanow = {};
 
   const elWiersze = document.getElementById('wiersze');
   const elStatus = document.getElementById('status');
@@ -42,15 +48,20 @@
   // Komorki
   // ==========================================================================
 
-  function komorkaId(p) {
+  /*
+    Kazdy budowniczy dostaje rekord `p` i opis kolumny `k` z polaProjektow.KOLUMNY.
+    Wiersz sklada z nich zbudujWiersz - patrz KOMORKI nizej.
+  */
+  function komorkaId(p, k) {
     const td = document.createElement('td');
-    td.className = 'kol-id';
+    td.className = k.klasa;
     td.textContent = p.id;
     return td;
   }
 
   /** Komorka tekstowa (contenteditable). Zapis przy opuszczeniu pola. */
-  function komorkaTekst(p, pole, klasa) {
+  function komorkaTekst(p, k) {
+    const { pole, klasa } = k;
     const td = document.createElement('td');
     td.className = klasa;
     td.dataset.pole = pole;
@@ -82,13 +93,16 @@
   }
 
   /** Status projektu - ta sama zamknieta lista co stan zadania. */
-  function komorkaStatusu(p) {
+  function komorkaStatusu(p, k) {
     const td = document.createElement('td');
-    td.className = 'kol-stan';
-    td.dataset.pole = 'status';
+    td.className = k.klasa;
+    td.dataset.pole = k.pole;
 
     const select = document.createElement('select');
-    for (const s of stany) select.appendChild(new Option(s, s));
+    for (const s of stany) {
+      const etykieta = etykietyStanow[s] || s;
+      select.appendChild(new Option(plakietkiStanow[s] ? `${plakietkiStanow[s]} ${etykieta}` : etykieta, s));
+    }
 
     // Wartosc spoza slownika dopisujemy, zeby edycja innej kolumny
     // nie podmienila jej po cichu na pierwsza z listy.
@@ -104,10 +118,10 @@
   }
 
   /** Licznik ukonczonych zadan wraz z paskiem postepu. */
-  function komorkaPostepu(p) {
+  function komorkaPostepu(p, k) {
     const td = document.createElement('td');
-    td.className = 'kol-postep';
-    td.dataset.wyliczane = 'postep';
+    td.className = k.klasa;
+    td.dataset.wyliczane = k.pole;
 
     const lacznie = p.zadan_lacznie ?? 0;
     const ukonczone = p.zadan_ukonczonych ?? 0;
@@ -144,19 +158,30 @@
     return td;
   }
 
+  // Budowniczy komorki dla kazdego `typ` z polaProjektow.KOLUMNY.
+  const KOMORKI = {
+    id: komorkaId,
+    tekst: komorkaTekst,
+    wybor: komorkaStatusu,
+    postep: komorkaPostepu,
+  };
+
   function zbudujWiersz(p) {
     const tr = document.createElement('tr');
     tr.dataset.id = p.id;
     tr.dataset.stan = p.status; // CSS wyszarza wiersze "Zrobione"
 
-    tr.append(
-      komorkaId(p),
-      komorkaTekst(p, 'nazwa', 'kol-nazwa'),
-      komorkaStatusu(p),
-      komorkaTekst(p, 'opis', 'kol-opis'),
-      komorkaPostepu(p),
-      komorkaUsun(p)
-    );
+    /*
+      KOLEJNOSC KOLUMN pochodzi z polaProjektow.KOLUMNY i musi sie zgadzac
+      z naglowkami w public/projekty.html (pilnuje smoke test). Podpis pola idzie
+      do data-etykieta: na komputerze nic nie zmienia, na telefonie podpisuje pole karty.
+    */
+    for (const k of polaProjektow.KOLUMNY) {
+      const td = KOMORKI[k.typ](p, k);
+      td.dataset.etykieta = k.etykieta;
+      tr.appendChild(td);
+    }
+    tr.appendChild(komorkaUsun(p));
     return tr;
   }
 
@@ -169,12 +194,40 @@
     // bylo by tu nadmiarowe.
     const lista = [...projekty.values()].sort((a, b) => a.id - b.id);
     elWiersze.replaceChildren(...lista.map(zbudujWiersz));
+    odswiezPodsumowanie();
+  }
 
+  function odswiezPodsumowanie() {
+    const lista = [...projekty.values()];
     const ukonczonych = lista.filter((p) => p.status === 'Zrobione').length;
     elPodsumowanie.textContent =
       lista.length === 0
         ? 'No projects.'
         : `Projects: ${lista.length} (completed: ${ukonczonych})`;
+  }
+
+  /*
+    Synchronizuje wiersz z lokalna kopia danych BEZ przebudowy tabeli.
+
+    Wczesniej kazdy zapis wolal renderuj(), czyli budowal wszystkie wiersze od nowa.
+    Kto po zmianie nazwy od razu przeszedl do opisu i zaczal pisac, tracil wszystko,
+    co wpisal, zanim wrocila odpowiedz serwera - komorka z kursorem byla wyrzucana
+    z dokumentu (zlapane testem w przegladarce: "Opis z karty" zapisalo sie jako "Opis z").
+    Kolejnosc wierszy idzie po id, wiec zapis nigdy jej nie zmienia.
+  */
+  function zaktualizujWiersz(tr) {
+    const p = projekty.get(Number(tr.dataset.id));
+    if (!p) return;
+    tr.dataset.stan = p.status;
+
+    for (const td of tr.querySelectorAll('[data-pole]')) {
+      // Pola, w ktorym ktos wlasnie pisze, nie ruszamy.
+      if (td.contains(document.activeElement)) continue;
+      const kontrolka = td.querySelector('select, input');
+      const wartosc = p[td.dataset.pole] ?? '';
+      if (kontrolka) kontrolka.value = wartosc;
+      else td.textContent = wartosc;
+    }
   }
 
   function przywrocKomorke(tr, pole) {
@@ -209,8 +262,8 @@
       });
 
       tr.classList.remove('blad-zapisu');
-      tr.dataset.stan = zaktualizowany.status;
-      renderuj();
+      zaktualizujWiersz(tr);
+      odswiezPodsumowanie();
       pokazStatus('saved', 'ok');
     } catch (e) {
       tr.classList.add('blad-zapisu');
@@ -277,6 +330,8 @@
         api.get('/api/projekty'),
       ]);
       stany = slowniki.stany;
+      etykietyStanow = (slowniki.etykiety && slowniki.etykiety.stany) || {};
+      plakietkiStanow = (slowniki.plakietkiZadan && slowniki.plakietkiZadan.STANY) || {};
 
       projekty.clear();
       for (const p of lista) projekty.set(p.id, p);

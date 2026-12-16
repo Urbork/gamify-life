@@ -64,6 +64,11 @@
       poszerza caly obszar strony i dolny pasek nawigacji wypada poza widok.
       Na komputerze opakowanie nic nie zmienia (reguly tylko w bloku TELEFON).
     -->
+    <!--
+      Kolejnosc i podpisy naglowkow MUSZA sie zgadzac z polaProjektow.KOLUMNY
+      w public/js/pola-projektow.js: z tej listy powstaja wiersze, a na telefonie
+      podpisy pol karty. Pilnuje smoke test.
+    -->
     <div class="przewijanie-poziome">
       <table id="tabela-projektow">
         <thead id="naglowki">
@@ -83,6 +88,7 @@
     <p id="podsumowanie" class="podsumowanie"></p>
 
     <script src="/js/api.js"></script>
+    <script src="/js/pola-projektow.js"></script>
     <script src="/js/projekty.js"></script>
   </body>
 </html>

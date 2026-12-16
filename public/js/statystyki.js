@@ -327,6 +327,22 @@
         panele.get(s.id).hidden = !wybrana;
       }
       if (zapiszWHashu) history.replaceState(null, '', '#' + id);
+      // Po zbudowaniu strony - przy pierwszym wywolaniu pasek nie jest jeszcze w dokumencie.
+      requestAnimationFrame(() => pokazZakladke(przyciski.get(id)));
+    }
+
+    /*
+      Na telefonie zakladki to jeden rzad przewijany w bok. Wybrana zakladka
+      (np. z adresu #porownania) moze stac poza ekranem - przewijamy WYLACZNIE
+      pasek zakladek, nigdy strone. Na komputerze pasek sie nie przewija
+      (zakladki sie zawijaja), wiec scrollLeft zostaje 0.
+    */
+    function pokazZakladke(przycisk) {
+      const lewo = przycisk.offsetLeft - nav.offsetLeft;
+      const prawo = lewo + przycisk.offsetWidth;
+      if (lewo < nav.scrollLeft || prawo > nav.scrollLeft + nav.clientWidth) {
+        nav.scrollLeft = Math.max(0, lewo - 24);
+      }
     }
 
     SEKCJE.forEach((s) => {
@@ -832,13 +848,27 @@
 
       elTresc.replaceChildren(zbudujZakladki(panele), ...panele.values());
 
-      elStatus.textContent = `recalculated ${zadania.length} tasks and ${wpisy.length} entries`;
-      elStatus.className = 'status ok';
+      pokazStatus(`recalculated ${zadania.length} tasks and ${wpisy.length} entries`, 'ok');
     } catch (e) {
       elTresc.replaceChildren(el('p', 'brak-danych', 'Could not load data.'));
-      elStatus.textContent = e.message;
-      elStatus.className = 'status blad';
+      pokazStatus(e.message, 'blad');
     }
+  }
+
+  /*
+    Komunikat znika sam, jak na pozostalych stronach: na telefonie jest okienkiem
+    nad dolnym paskiem i bez tego zaslanialby na stale dol kazdej zakladki.
+  */
+  function pokazStatus(tekst, typ) {
+    elStatus.textContent = tekst;
+    elStatus.className = 'status ' + typ;
+    setTimeout(
+      () => {
+        elStatus.textContent = '';
+        elStatus.className = 'status';
+      },
+      typ === 'blad' ? 8000 : 1500
+    );
   }
 
   start();
