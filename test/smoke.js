@@ -107,30 +107,87 @@ function dzienOGodzinie(n, godzina) {
 
 // --- reguly z przegladarki ------------------------------------------------
 
-/** Laduje pliki public/js w jednym sandboksie, tak jak robi to przegladarka. */
-function zaladujReguly() {
-  /*
-    motyw.js dotyka DOM i localStorage juz przy starcie (ustawia motyw przed
-    pierwszym malowaniem), wiec sandbox dostaje minimalne atrapy. Testujemy
-    z niego wylacznie czysta funkcje rozstrzygnij().
-  */
+const kodPrzegladarki = (plik) => fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
+
+/*
+  Atrapa przegladarki dla motyw.js, ktory juz przy starcie czyta localStorage i pisze
+  w <html> (motyw ma obowiazywac przed pierwszym malowaniem). Tylko to, czego ten plik
+  dotyka: pamiec, style i atrybuty <html>, tryb systemu, menu, naglowek i kolor paska.
+*/
+function atrapaPrzegladarki({ pamiec = {}, ciemny = false, bezPamieci = false, zakladka = null } = {}) {
+  const zapis = new Map(Object.entries(pamiec));
+  const styl = new Map();
+  const zdarzenia = {};
+  const sluchaj = (kto) => (nazwa, f) => {
+    const klucz = `${kto}:${nazwa}`;
+    zdarzenia[klucz] = [...(zdarzenia[klucz] || []), f];
+  };
+  const zPamiecia = (f) => (...argumenty) => {
+    if (bezPamieci) throw new Error('pamiec zablokowana');
+    return f(...argumenty);
+  };
+
+  const html = {
+    dataset: {},
+    style: { setProperty: (n, w) => styl.set(n, w), removeProperty: (n) => styl.delete(n) },
+  };
+  const h1 = { textContent: 'z HTML' };
+  const paski = [{ content: '' }, { content: '' }];
+  const menu = ['tasks', 'journal', 'stats', 'projects', 'character'].map((klucz) => {
+    const podpis = { textContent: `z HTML ${klucz}`, firstChild: {} };
+    return {
+      dataset: { zakladka: klucz },
+      podpis,
+      querySelector: () => podpis,
+      getAttribute: () => (klucz === zakladka ? 'page' : null),
+    };
+  });
+  const tryb = { matches: ciemny, addEventListener: sluchaj('tryb') };
+
   const sandbox = {
     console,
     document: {
-      documentElement: { dataset: {} },
-      addEventListener() {},
+      documentElement: html,
+      title: 'z HTML',
+      hidden: false,
+      addEventListener: sluchaj('document'),
       getElementById: () => null,
+      querySelector: (selektor) => (selektor === '.pasek h1' ? h1 : null),
+      querySelectorAll: (selektor) =>
+        selektor.includes('theme-color') ? paski : selektor.includes('data-zakladka') ? menu : [],
     },
-    window: { matchMedia: null },
+    window: { matchMedia: () => tryb, addEventListener: sluchaj('window') },
+    getComputedStyle: () => ({ getPropertyValue: (n) => styl.get(n) || '' }),
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     localStorage: {
-      getItem: () => null,
-      setItem() {},
-      removeItem() {},
+      getItem: zPamiecia((k) => (zapis.has(k) ? zapis.get(k) : null)),
+      setItem: zPamiecia((k, w) => zapis.set(k, String(w))),
+      removeItem: zPamiecia((k) => zapis.delete(k)),
     },
   };
   vm.createContext(sandbox);
+  return {
+    sandbox,
+    zapis,
+    styl,
+    html,
+    h1,
+    paski,
+    tryb,
+    podpisy: () => menu.map((m) => m.podpis.textContent),
+    zglos: (klucz, zdarzenie) => (zdarzenia[klucz] || []).forEach((f) => f(zdarzenie || {})),
+  };
+}
+
+/** Laduje pliki public/js w jednym sandboksie, tak jak robi to przegladarka. */
+function zaladujReguly() {
+  const { sandbox } = atrapaPrzegladarki();
 
   for (const plik of [
+    'silnik-motywow.js',
     'motyw.js',
     'filtr-dat.js',
     'reguly-zadan.js',
@@ -140,8 +197,7 @@ function zaladujReguly() {
     'pola-zadan.js',
     'pola-projektow.js',
   ]) {
-    const kod = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
-    vm.runInContext(kod, sandbox, { filename: plik });
+    vm.runInContext(kodPrzegladarki(plik), sandbox, { filename: plik });
   }
 
   /*
@@ -151,7 +207,7 @@ function zaladujReguly() {
     wykonanym w tym samym kontekscie.
   */
   return vm.runInContext(
-    '({ motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan, polaProjektow })',
+    '({ silnikMotywow, motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan, polaProjektow })',
     sandbox
   );
 }
@@ -1506,6 +1562,328 @@ async function testujMotyw(reguly) {
   );
 }
 
+/** Powtarzalny generator liczb (mulberry32): losowe motywy, ale zawsze te same. */
+function losZiarna(ziarno) {
+  return () => {
+    ziarno = (ziarno + 0x6d2b79f5) | 0;
+    let x = Math.imul(ziarno ^ (ziarno >>> 15), 1 | ziarno);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/*
+  MOTYWY DO WYBORU: silnik liczacy kolory, palety w style.css, zapis w przegladarce
+  i strona Appearance.
+
+  Obietnica z interfejsu brzmi "The app keeps all text readable" - dla KAZDEGO motywu,
+  takze wklejonego. Dlatego silnik sprawdzamy na setkach losowych par kolorow i liczymy
+  kontrast funkcja z tego pliku, a nie jego wlasna.
+
+  Druga rzecz to zgodnosc list. Kolor zyje w trzech miejscach (paleta jasna, paleta
+  ciemna, silnik), a ksztalt w dwoch (silnik, style.css). Zmienna dodana w jednym
+  dzialalaby w czesci motywow, a w reszcie znikala bez zadnego bledu.
+*/
+async function testujMotywy(reguly) {
+  sekcja('MOTYWY DO WYBORU');
+
+  const s = reguly.silnikMotywow;
+  const cssZKomentarzami = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'css', 'style.css'), 'utf8');
+  const css = cssZKomentarzami.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // --- 1. silnik: kazdy motyw jest czytelny ------------------------------------------
+  const zaSlabe = (m) => {
+    const { kolory } = s.zmienneCss(m);
+    return s.PARY.filter(([a, b, prog]) => !(kontrast(kolory[a], kolory[b]) >= prog)).map(
+      ([a, b]) => `${m.name} ${m.background}/${m.accent}: ${a} na ${b}`
+    );
+  };
+  const los = losZiarna(20261226);
+  const losowyHex = () => '#' + Math.floor(los() * 0x1000000).toString(16).padStart(6, '0');
+  const losowe = Array.from({ length: 200 }, () => ({
+    name: 'Los',
+    background: losowyHex(),
+    accent: losowyHex(),
+    border: los() < 0.3 ? 'thick' : 'none',
+    tokens: los() < 0.3 ? { text: losowyHex(), muted: losowyHex(), card: losowyHex(), danger: losowyHex() } : {},
+  }));
+  // Skrajne: srodek szarosci, czern, biel i kolory, w ktorych najtrudniej o zapas jasnosci.
+  const skrajne = ['#000000', '#ffffff', '#808080', '#777777', '#ffff00', '#0000ff', '#00ff00', '#ff00ff'];
+  const pary = skrajne.flatMap((a) => skrajne.map((b) => ({ name: 'Skrajny', background: a, accent: b })));
+  const wczytane = [...losowe, ...pary].map((opis) => s.wczytaj(opis).motyw);
+  const zPrzycisku = Array.from({ length: 100 }, () => s.losowy(los));
+
+  sprawdz('silnik ma liste par do sprawdzenia', s.PARY.length >= 60, String(s.PARY.length));
+  sprawdzListe('kazdy motyw wbudowany jest czytelny', s.WBUDOWANE.filter((m) => !m.klasyczny).flatMap(zaSlabe), []);
+  sprawdzListe('200 losowych motywow i 64 skrajne sa czytelne', wczytane.flatMap(zaSlabe).slice(0, 5), []);
+  sprawdzListe('100 motywow z "Surprise me" jest czytelnych', zPrzycisku.flatMap(zaSlabe).slice(0, 5), []);
+  sprawdz(
+    'szare tlo, na ktorym nic nie byloby czytelne, jest poprawione i opisane w uwagach',
+    s.zmienneCss(s.wczytaj({ name: 'x', background: '#808080', accent: '#2f6fd0' }).motyw).uwagi.some(
+      (u) => u.co === 'background'
+    )
+  );
+
+  // --- 2. silnik: motyw to dane, nie CSS ---------------------------------------------
+  const poprawny = { name: 'Dobry', background: '#f2f4f8', accent: '#2f6fd0' };
+  const zle = {
+    'nie JSON': 'body { color: red }',
+    lista: '[1, 2]',
+    'pusty obiekt': {},
+    'bez nazwy': { ...poprawny, name: '   ' },
+    'nazwa koloru': { ...poprawny, background: 'red' },
+    'skrot #fff': { ...poprawny, background: '#fff' },
+    'CSS w kolorze': { ...poprawny, accent: '#2f6fd0; } body { display: none' },
+    'url w kolorze': { ...poprawny, accent: 'url(//zly)' },
+    'czcionka spoza listy': { ...poprawny, font: 'Comic Sans' },
+    'promien jako tekst': { ...poprawny, radius: '14px' },
+    'promien NaN': { ...poprawny, radius: NaN },
+    'kolor w tokens': { ...poprawny, tokens: { text: 'var(--x)' } },
+    'za dluga nazwa zakladki': { ...poprawny, labels: { tasks: 'x'.repeat(s.MAKS_ETYKIETA + 1) } },
+    'tokens nie obiekt': { ...poprawny, tokens: 'x' },
+  };
+  sprawdzListe(
+    'bledny motyw jest odrzucony z wyjasnieniem',
+    Object.entries(zle).filter(([, w]) => {
+      const { motyw, bledy } = s.wczytaj(w);
+      return motyw || !bledy || bledy.length === 0;
+    }).map(([opis]) => opis),
+    []
+  );
+  sprawdzListe(
+    'nieznane pola nie sa bledem, ale sa wymienione',
+    [...s.wczytaj({ ...poprawny, css: 'x', tokens: { shadow: '#000000' } }).pominiete].sort(),
+    ['css', 'tokens.shadow']
+  );
+  sprawdz('promien poza zakresem jest przyciety', s.wczytaj({ ...poprawny, radius: 999 }).motyw.radius === s.MAKS_PROMIEN);
+
+  const ZNAK = 'zzZNAKzz';
+  const zeZnakiem = s.wczytaj({ ...poprawny, name: ZNAK, labels: { tasks: ZNAK, stats: ZNAK } }).motyw;
+  sprawdzListe(
+    'nazwa motywu i zakladki nie trafiaja do stylow',
+    Object.entries(s.zmienneCss(zeZnakiem).zmienne).filter(([, w]) => String(w).includes('ZNAK')),
+    []
+  );
+  sprawdzListe(
+    'zapis i ponowne wczytanie daja ten sam motyw',
+    [...s.WBUDOWANE.map(({ id, klasyczny, ...m }) => m), ...wczytane, ...zPrzycisku]
+      .filter((m) => !rowne(s.wczytaj(s.zapisz(m)).motyw, m))
+      .map((m) => m.name)
+      .slice(0, 5),
+    []
+  );
+  sprawdzListe('motyw skopiowany z czatu (blok ```) dziala', s.wczytaj('```json\n' + JSON.stringify(poprawny) + '\n```').bledy || [], []);
+
+  const idWbudowanych = s.WBUDOWANE.map((m) => m.id);
+  sprawdz('id motywow wbudowanych sa rozne', new Set(idWbudowanych).size === idWbudowanych.length, idWbudowanych.join());
+  sprawdzListe(
+    'wlaczone od poczatku sa motywy klasyczne: jasny i ciemny',
+    s.WBUDOWANE.filter((m) => m.klasyczny).map((m) => `${m.id} ${s.jestJasny(m) ? 'dzien' : 'noc'}`),
+    ['jasny dzien', 'ciemny noc']
+  );
+
+  // --- 3. te same nazwy zmiennych w obu paletach i w silniku -----------------------------
+  const zmienne = s.zmienneCss(s.WBUDOWANE.find((m) => !m.klasyczny)).zmienne;
+  const koloryZSilnika = Object.keys(zmienne).filter((n) => !s.NAZWY_KSZTALTU.includes(n)).map((n) => `--${n}`).sort();
+  const kolory = (selektor) => Object.keys(paletaZCss(css, selektor) || {}).sort();
+  sprawdzListe('paleta jasna ma te same zmienne co silnik', kolory(PALETA_JASNA), koloryZSilnika);
+  sprawdzListe('paleta ciemna ma te same zmienne co silnik', kolory(PALETA_CIEMNA), koloryZSilnika);
+  sprawdzListe('silnik podaje kazda zmienna ksztaltu', s.NAZWY_KSZTALTU.filter((n) => !zmienne[n]), []);
+
+  /*
+    var(--x) bez definicji nie zglasza bledu: przegladarka po cichu bierze wartosc
+    poczatkowa. Definicja to paleta, zmienna lokalna w style.css albo ksztalt z silnika.
+  */
+  const zdefiniowane = new Set([
+    ...[...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((x) => x[1]),
+    ...s.NAZWY_KSZTALTU.map((n) => `--${n}`),
+  ]);
+  const uzyte = [...css.matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((x) => x[1]);
+  sprawdzListe('kazde var(--x) w style.css ma definicje', [...new Set(uzyte.filter((n) => !zdefiniowane.has(n)))], []);
+  sprawdzListe('kazda zmienna ksztaltu jest uzyta w style.css', s.NAZWY_KSZTALTU.filter((n) => !uzyte.includes(`--${n}`)), []);
+
+  /*
+    KLASYCZNY WYGLAD NIE ZALEZY OD SILNIKA. Zmienna ksztaltu ma wartosc zapasowa w kazdej
+    regule; bez niej "var(--promien-karty)" bez motywu dawaloby kanciasta karte. Wyjatek:
+    reguly z [data-szata], bo dzialaja tylko przy motywie, ktory wszystkie zmienne ma.
+  */
+  const bezZapasu = [];
+  for (const [, selektor, tresc] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (selektor.includes('[data-szata]')) continue;
+    for (const x of tresc.matchAll(/var\(\s*--([a-z0-9-]+)\s*(\)|,)/g)) {
+      if (s.NAZWY_KSZTALTU.includes(x[1]) && x[2] === ')') bezZapasu.push(`${selektor.trim()}: --${x[1]}`);
+    }
+  }
+  sprawdzListe('zmienna ksztaltu ma wartosc zapasowa w kazdej regule', bezZapasu, []);
+  // Skrot `background: kolor warstwa, warstwa` jest niepoprawny i kasuje takze kolor tla.
+  sprawdzListe(
+    'wzor tla stoi w background-image, nie w skrocie background',
+    [...css.matchAll(/([a-z-]+)\s*:[^;{}]*var\(--wzor-tla/g)].map((x) => x[1]).filter((w) => w !== 'background-image'),
+    []
+  );
+
+  // --- 4. motyw.js: co pamieta i co wpisuje w strone ------------------------------------
+  const KLUCZ = 'gamify-life:motyw';
+  const KLUCZ_MOTYWOW = 'gamify-life:motywy';
+  const uruchom = (opcje) => {
+    const p = atrapaPrzegladarki(opcje);
+    for (const plik of ['silnik-motywow.js', 'motyw.js']) {
+      vm.runInContext(kodPrzegladarki(plik), p.sandbox, { filename: plik });
+    }
+    return { ...p, motyw: vm.runInContext('motyw', p.sandbox) };
+  };
+  const tlo = (p) => p.styl.get('--tlo') || null;
+  const motywy = (dzien, noc, wlasne = []) => ({ [KLUCZ_MOTYWOW]: JSON.stringify({ dzien, noc, wlasne }) });
+  const TLO = Object.fromEntries(s.WBUDOWANE.map((m) => [m.id, m.background]));
+
+  const jasnySystem = uruchom({});
+  const ciemnySystem = uruchom({ ciemny: true });
+  sprawdz(
+    'bez ustawien: klasyczny wyglad wedlug systemu, zadnych zmiennych, nic w pamieci',
+    jasnySystem.html.dataset.motyw === 'jasny' &&
+      ciemnySystem.html.dataset.motyw === 'ciemny' &&
+      jasnySystem.styl.size === 0 &&
+      ciemnySystem.styl.size === 0 &&
+      !('szata' in jasnySystem.html.dataset) &&
+      jasnySystem.zapis.size === 0
+  );
+  sprawdzListe(
+    'wybor jasny/ciemny sprzed motywow dalej dziala',
+    ['jasny', 'ciemny'].map((w) => {
+      const p = uruchom({ pamiec: { [KLUCZ]: w }, ciemny: w === 'jasny' });
+      return `${p.html.dataset.motyw} ${p.styl.size}`;
+    }),
+    ['jasny 0', 'ciemny 0']
+  );
+
+  const dwa = uruchom({ pamiec: motywy('sorbet', 'pine') });
+  const wDzien = [dwa.html.dataset.motyw, dwa.html.dataset.szata, tlo(dwa), dwa.styl.size];
+  dwa.tryb.matches = true;
+  dwa.zglos('tryb:change');
+  const wNocy = [dwa.html.dataset.motyw, dwa.html.dataset.szata, tlo(dwa), dwa.styl.size];
+  const ile = Object.keys(zmienne).length;
+  sprawdzListe('motyw dzienny i nocny zmieniaja sie z systemem', [wDzien, wNocy], [
+    ['jasny', 'tak', TLO.sorbet, ile],
+    ['ciemny', 'tak', TLO.pine, ile],
+  ]);
+  sprawdzListe('pasek przegladarki ma kolor tla motywu', dwa.paski.map((m) => m.content), [TLO.pine, TLO.pine]);
+  dwa.tryb.matches = false;
+  dwa.zglos('document:visibilitychange');
+  sprawdz('zmiana systemu w tle jest zauwazona po powrocie do strony', tlo(dwa) === TLO.sorbet, tlo(dwa));
+
+  dwa.motyw.ustaw({ dzien: 'jasny', noc: 'ciemny' });
+  sprawdz(
+    'powrot do klasycznego zdejmuje zmienne i czysci pamiec',
+    dwa.styl.size === 0 && !('szata' in dwa.html.dataset) && !dwa.zapis.has(KLUCZ_MOTYWOW),
+    `${dwa.styl.size} ${[...dwa.zapis.keys()].join()}`
+  );
+
+  const uszkodzone = {
+    'zepsuty JSON': { [KLUCZ_MOTYWOW]: '{zle' },
+    'nie obiekt': { [KLUCZ_MOTYWOW]: '7' },
+    'nieznany motyw': motywy('nie-ma', 'tez-nie'),
+    'ciemny motyw na dzien': motywy('pine', 'sorbet'),
+    'wlasny bez koloru': motywy('w1', 'ciemny', [{ id: 'w1', opis: { name: 'x', background: 'red' } }, null, 5]),
+  };
+  sprawdzListe(
+    'uszkodzony zapis daje klasyczny wyglad, nie wyjatek',
+    Object.entries(uszkodzone).filter(([, pamiec]) => {
+      const p = uruchom({ pamiec });
+      return p.html.dataset.motyw !== 'jasny' || p.styl.size !== 0;
+    }).map(([opis]) => opis),
+    []
+  );
+  const zablokowana = uruchom({ bezPamieci: true });
+  zablokowana.motyw.ustaw({ dzien: 'sorbet' });
+  sprawdz('zablokowana pamiec przegladarki: motyw dziala do odswiezenia', tlo(zablokowana) === TLO.sorbet);
+
+  // Wlasne motywy: zapis, przerobienie jasnego na ciemny, limit, usuniecie.
+  const w = uruchom({});
+  const wlasny = (id, background) => ({ id, klasyczny: false, ...s.wczytaj({ name: id, background, accent: '#2f6fd0' }).motyw });
+  w.motyw.zapiszWlasny(wlasny('moj', '#e6f2e6'));
+  w.motyw.ustaw({ dzien: 'moj' });
+  const poPowrocie = uruchom({ pamiec: Object.fromEntries(w.zapis) });
+  sprawdz('wlasny motyw wraca z pamieci', tlo(poPowrocie) === '#e6f2e6', JSON.stringify([...w.zapis]));
+  w.motyw.zapiszWlasny(wlasny('moj', '#102010'));
+  sprawdzListe(
+    'jasny motyw przerobiony na ciemny zwalnia miejsce dzienne',
+    [w.motyw.stan().dzien, w.motyw.stan().wlasne.length, w.styl.size],
+    ['jasny', 1, 0]
+  );
+  w.motyw.ustaw({ noc: 'moj' });
+  w.motyw.usunWlasny('moj');
+  sprawdz('usuniety motyw znika z wyboru i z pamieci', w.motyw.stan().noc === 'ciemny' && !w.zapis.has(KLUCZ_MOTYWOW));
+  const wyniki = Array.from({ length: w.motyw.MAKS_WLASNYCH + 1 }, (_, i) => w.motyw.zapiszWlasny(wlasny(`w${i}`, '#ffffff')));
+  sprawdz('limit wlasnych motywow: ostatni nadmiarowy odrzucony', wyniki.pop() === false && wyniki.every(Boolean));
+
+  const pod = uruchom({});
+  pod.motyw.podejrzyj(wlasny('szkic', '#ffe0f0'));
+  const widoczny = tlo(pod);
+  const poPodgladzie = pod.zapis.size;
+  pod.motyw.podejrzyj(null);
+  sprawdz('podglad jest widoczny, ale niczego nie zapisuje', widoczny === '#ffe0f0' && poPodgladzie === 0 && pod.styl.size === 0);
+
+  // Nazwy zakladek z motywu: menu, naglowek i tytul strony, a potem powrot do nazw z HTML-a.
+  const n = uruchom({ pamiec: motywy('quest-log', 'ciemny'), zakladka: 'journal' });
+  sprawdzListe(
+    'nazwy zakladek z motywu sa w menu, w naglowku i w tytule',
+    [n.podpisy().join(), n.h1.textContent, n.sandbox.document.title],
+    ['Quests,Chronicle,Records,Campaigns,Hero', 'Chronicle', 'Chronicle']
+  );
+  n.motyw.ustaw({ dzien: 'jasny' });
+  sprawdzListe(
+    'bez motywu wracaja nazwy z HTML-a',
+    [n.podpisy().join(), n.h1.textContent],
+    ['z HTML tasks,z HTML journal,z HTML stats,z HTML projects,z HTML character', 'z HTML journal']
+  );
+
+  // --- 5. strony: skrypty w <head>, naglowek = nazwa zakladki, klucze zakladek ----------------
+  const katalog = path.join(KATALOG_PROJEKTU, 'public');
+  const bledyStron = [];
+  for (const plik of fs.readdirSync(katalog).filter((f) => f.endsWith('.html')).sort()) {
+    const html = fs.readFileSync(path.join(katalog, plik), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const glowa = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
+    // Arkusz pierwszy: motyw.js czyta z niego kolor tla. Bez defer/async: przed malowaniem.
+    if (!/style\.css" \/>\s*<script src="\/js\/silnik-motywow\.js"><\/script>\s*<script src="\/js\/motyw\.js"><\/script>\s*$/.test(glowa)) {
+      bledyStron.push(`${plik}: <head> nie konczy sie arkuszem, silnikiem i motyw.js`);
+    }
+    const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+    const klucze = [...nav.matchAll(/data-zakladka="([^"]+)"/g)].map((x) => x[1]);
+    if (!rowne(klucze, s.ZAKLADKI)) bledyStron.push(`${plik}: klucze zakladek ${klucze.join()}`);
+    const biezaca = /aria-current="page"[^>]*>[\s\S]*?<span class="podpis-nawigacji">([^<]+)</.exec(nav);
+    const nazwa = biezaca ? biezaca[1] : 'Appearance';
+    const h1 = (/<h1>([^<]+)<\/h1>/.exec(html) || [])[1];
+    const tytul = (/<title>([^<]+)<\/title>/.exec(html) || [])[1];
+    // Motyw podmienia wszystkie trzy naraz - rozne w HTML-u zmienialyby sie w siebie nawzajem.
+    if (h1 !== nazwa || tytul !== nazwa) bledyStron.push(`${plik}: zakladka ${nazwa}, h1 ${h1}, tytul ${tytul}`);
+  }
+  sprawdzListe('kazda strona: motyw przed malowaniem, nazwa zakladki = naglowek = tytul', bledyStron, []);
+  // Rysunki ikon to druga lista tych samych zakladek. Bez rysunku maska niczego nie wycina
+  // i zamiast ikony jest pelny kwadrat.
+  sprawdzListe(
+    'kazda zakladka ma rysunek ikony liniowej, w kolejnosci z menu',
+    [...css.matchAll(/\[data-ikony='linia'\] \[data-zakladka='([a-z]+)'\]\s*\{\s*--ikona: url\(/g)].map((x) => x[1]),
+    [...s.ZAKLADKI, 'appearance']
+  );
+
+  // --- 6. edytor pokazuje wszystkie mozliwosci formatu -------------------------------------
+  const wyglad = kodPrzegladarki('wyglad.js');
+  const opcjeEdytora = Object.fromEntries(
+    [...wyglad.matchAll(/klucz: '(\w+)', tytul: '[^']+', podpisy: \{([^}]*)\}/g)].map((x) => [
+      x[1],
+      [...x[2].matchAll(/(\w+):/g)].map((y) => y[1]),
+    ])
+  );
+  // "headings" ustawia sie tylko w tekscie motywu - w edytorze naglowki ida za czcionka.
+  const { headings: _pominiete, ...oczekiwane } = s.WYBORY;
+  sprawdzListe(
+    'edytor ma te same pola i opcje, w tej samej kolejnosci, co silnik',
+    Object.entries(opcjeEdytora).map(([k, v]) => `${k}: ${v.join()}`),
+    Object.entries(oczekiwane).map(([k, v]) => `${k}: ${v.join()}`)
+  );
+}
+
 async function testujPlakietkiZadan() {
   sekcja('PLAKIETKI POL ZADAN');
 
@@ -1652,6 +2030,42 @@ async function testujPlakietkiZadan() {
   czyli na jednym wierszu z ponad osmiuset. Zaden test na danych ani na strukturze
   DOM nie mial szans go zlapac - dlatego pilnujemy samego arkusza stylow.
 */
+// Dwie palety w style.css. Reszte motywow liczy silnik-motywow.js.
+const PALETA_JASNA = ":root,\n[data-motyw='jasny'] {";
+const PALETA_CIEMNA = "[data-motyw='ciemny'] {";
+
+/** Zmienne z jednego bloku CSS: { '--nazwa': 'wartosc' }. */
+function paletaZCss(css, selektor) {
+  const i = css.indexOf(selektor);
+  if (i < 0) return null;
+  const blok = css.slice(i, css.indexOf('}', i));
+  const mapa = {};
+  for (const x of blok.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) mapa[x[1]] = x[2].trim();
+  return mapa;
+}
+
+/** '#abc' i '#aabbcc' -> '#aabbcc'. Inne zapisy (var(), rgba) zwracaja null. */
+function hex(wartosc) {
+  if (!wartosc) return null;
+  const v = wartosc.trim();
+  if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+}
+
+// Luminancja wzgledna wg definicji WCAG.
+function luminancja(h) {
+  const kanaly = [1, 3, 5]
+    .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * kanaly[0] + 0.7152 * kanaly[1] + 0.0722 * kanaly[2];
+}
+
+function kontrast(a, b) {
+  const x = luminancja(a);
+  const y = luminancja(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 /*
   Kontrasty palety liczone WPROST Z ARKUSZA STYLOW.
 
@@ -1673,39 +2087,8 @@ async function testujKontrastyPalety() {
 
   const css = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'css', 'style.css'), 'utf8');
 
-  function zmienne(selektor) {
-    const i = css.indexOf(selektor);
-    if (i < 0) return null;
-    const blok = css.slice(i, css.indexOf('}', i));
-    const mapa = {};
-    for (const x of blok.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) mapa[x[1]] = x[2].trim();
-    return mapa;
-  }
-
-  /** '#abc' i '#aabbcc' -> '#aabbcc'. Inne zapisy (var(), rgba) zwracaja null. */
-  function hex(wartosc) {
-    if (!wartosc) return null;
-    const v = wartosc.trim();
-    if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
-    return /^#[0-9a-f]{6}$/i.test(v) ? v : null;
-  }
-
-  // Luminancja wzgledna wg definicji WCAG.
-  function luminancja(h) {
-    const kanaly = [1, 3, 5]
-      .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
-    return 0.2126 * kanaly[0] + 0.7152 * kanaly[1] + 0.0722 * kanaly[2];
-  }
-
-  function kontrast(a, b) {
-    const x = luminancja(a);
-    const y = luminancja(b);
-    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-  }
-
-  const jasny = zmienne(':root {');
-  const ciemny = zmienne(":root[data-motyw='ciemny']");
+  const jasny = paletaZCss(css, PALETA_JASNA);
+  const ciemny = paletaZCss(css, PALETA_CIEMNA);
   sprawdz('oba motywy deklaruja zmienne palety', Boolean(jasny && ciemny));
 
   /*
@@ -1730,8 +2113,20 @@ async function testujKontrastyPalety() {
     ['--ok', '--tlo', 4.5],
     ['--ok', '--zapis-tlo', 4.5],
     ['--uwaga', '--uwaga-tlo', 4.5],
-    // Obramowanie elementu interaktywnego - prog 3:1 (WCAG 1.4.11).
+    // Karta, panel, tabela, okno. W motywach klasycznych to samo co --tlo, ale osobna zmienna.
+    ...['--tekst', '--tekst-slaby', '--akcent', '--alarm', '--ok'].map((napis) => [napis, '--karta', 4.5]),
+    ['--na-akcencie', '--akcent-wypelnienie', 4.5],
+    // Plakietki slow: kazda kategoria ma wlasne tlo i napis.
+    ...['dobre', 'produktywnosc', 'trudne', 'zmeczenie', 'neutralne'].map((k) => [
+      `--slowo-${k}-tekst`,
+      `--slowo-${k}-tlo`,
+      4.5,
+    ]),
+    // Obramowanie elementu interaktywnego i ksztalt niosacy informacje - prog 3:1 (WCAG 1.4.11).
     ['--ramka-kontrolki', '--tlo', 3.0],
+    ['--ramka-kontrolki', '--karta', 3.0],
+    ['--akcent-ksztalt', '--karta', 3.0],
+    ['--akcent-ksztalt', '--tlo-toru', 3.0],
   ];
 
   for (const [nazwaMotywu, paleta] of [
@@ -1762,42 +2157,13 @@ async function testujKontrastyPalety() {
     sprawdzListe(`motyw ${nazwaMotywu}: kazda para palety da sie odczytac`, [], nieczytelne);
     sprawdzListe(`motyw ${nazwaMotywu}: kontrasty spelniaja progi WCAG`, [], zaSlabe);
   }
-
-  /*
-    Plakietki slow maja wlasne pary tlo/tekst, poza glowna paleta. Wyciagamy je
-    z regul .slowo-* i sprawdzamy tak samo - inaczej piec kategorii zostaloby
-    poza kontrola.
-  */
-  const plakietki = [];
-  for (const dopasowanie of css.matchAll(
-    /(:root\[data-motyw='ciemny'\]\s*)?\.slowo-([a-z]+)\s*\{([^}]*)\}/g
-  )) {
-    const tresc = dopasowanie[3];
-    const tlo = /--slowo-tlo:\s*([^;]+);/.exec(tresc);
-    const tekst = /--slowo-tekst:\s*([^;]+);/.exec(tresc);
-    if (!tlo || !tekst) continue;
-    const a = hex(tekst[1]);
-    const b = hex(tlo[1]);
-    if (!a || !b) continue;
-    plakietki.push({
-      nazwa: (dopasowanie[1] ? 'ciemny ' : 'jasny ') + dopasowanie[2],
-      wynik: kontrast(a, b),
-    });
-  }
-
-  sprawdz('plakietki slow maja zmierzone kontrasty w obu motywach', plakietki.length >= 8, String(plakietki.length));
-  sprawdzListe(
-    'kazda plakietka slowa spelnia prog 4,5:1',
-    [],
-    plakietki.filter((p) => p.wynik < 4.5).map((p) => `${p.nazwa}: ${p.wynik.toFixed(2)}`)
-  );
 }
 
 /*
   UKLAD NA TELEFONIE: listy, ktore istnieja w kilku miejscach naraz.
 
   Kazda strona to osobny plik HTML bez wspolnego szablonu, wiec menu i blok <head>
-  sa skopiowane piec razy. Na telefonie menu jest dolnym paskiem - gdyby jedna
+  sa skopiowane w kazdym z nich. Na telefonie menu jest dolnym paskiem - gdyby jedna
   strona miala inna kolejnosc albo brakowalo w niej pozycji, pasek "skakalby"
   przy przechodzeniu miedzy stronami. Dlatego porownujemy KOLEJNOSC (cale listy),
   a nie sama liczbe pozycji: zamiana dwoch linkow miejscami zachowuje liczbe.
@@ -1827,10 +2193,15 @@ async function testujUkladTelefonu() {
   sprawdz('index.html ma menu', Array.isArray(wzor) && wzor.length > 0);
   const opisMenu = (m) => (m || []).map((p) => `${p.adres}|${p.ikona}|${p.podpis}`);
 
+  /*
+    WYJATEK: strona Appearance. Menu to piec sekcji i na telefonie dokladnie piec kolumn
+    paska, wiec do wygladu prowadzi osobna ikona obok niego - na kazdej stronie taka sama.
+  */
+  const POZA_MENU = 'wyglad.html';
   sprawdzListe(
-    'menu prowadzi do kazdej strony aplikacji i tylko do nich',
+    'menu prowadzi do kazdej strony aplikacji poza Appearance i tylko do nich',
     [...wzor.map((p) => p.adres.replace(/^\//, ''))].sort(),
-    strony
+    strony.filter((plik) => plik !== POZA_MENU)
   );
   sprawdz('kazda pozycja menu ma ikone w osobnym elemencie', wzor.every((p) => p.ikona), JSON.stringify(wzor));
 
@@ -1840,7 +2211,20 @@ async function testujUkladTelefonu() {
     sprawdzListe(
       `${plik}: dokladnie jedna pozycja oznaczona jako biezaca - ta strona`,
       (m || []).filter((p) => p.biezaca).map((p) => p.adres),
-      ['/' + plik]
+      plik === POZA_MENU ? [] : ['/' + plik]
+    );
+
+    const html = bezKomentarzy(czytaj(plik));
+    const wyglad = [...html.matchAll(/<a id="przycisk-wygladu"[^>]*>[\s\S]*?<\/a>/g)].map((x) => x[0]);
+    const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+    sprawdz(
+      `${plik}: jeden odnosnik do Appearance, z nazwa dla czytnika ekranu, poza menu`,
+      wyglad.length === 1 &&
+        !nav.includes('przycisk-wygladu') &&
+        wyglad[0].includes(`href="/${POZA_MENU}"`) &&
+        wyglad[0].includes('aria-label="Appearance"') &&
+        wyglad[0].includes('aria-current="page"') === (plik === POZA_MENU),
+      wyglad.join(' ')
     );
   }
 
@@ -3320,7 +3704,7 @@ async function testujOknaIKomunikaty() {
       if (iOkna < 0 || iOkna > i) zlaKolejnosc.push(`${strona}: ${s} przed okna.js`);
     });
   }
-  sprawdz('piec stron laduje okna.js', stronyZOknami.length === 5, stronyZOknami.join(', '));
+  sprawdz('szesc stron laduje okna.js', stronyZOknami.length === 6, stronyZOknami.join(', '));
   sprawdzListe('okna.js stoi przed kazdym modulem, ktory go uzywa', zlaKolejnosc, []);
 
   // --- 5. skroty i panele milcza przy otwartym oknie ------------------------------
@@ -4563,6 +4947,7 @@ async function main() {
     await testujPostac();
     await testujProjekty();
     await testujMotyw(reguly);
+    await testujMotywy(reguly);
     await testujZasadyXp();
     await testujFormatKopii();
     await testujPlakietkiZadan();

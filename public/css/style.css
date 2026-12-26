@@ -10,12 +10,28 @@
 
   Zasada z naglowka pliku zostaje: kolor niesie informacje (po terminie, zrobione,
   blad), a nie dekoracje. Motyw ciemny zmienia ODCIENIE, nie znaczenia.
+
+  MOTYWY WYBRANE PRZEZ UZYTKOWNIKA. Dwa bloki ponizej to motywy klasyczne: jasny
+  i ciemny. Kazdy inny liczy public/js/silnik-motywow.js, a public/js/motyw.js wpisuje
+  wynik jako te same zmienne w styl <html>, gdzie wygrywa z tym plikiem. Nowy kolor
+  wymaga wiec wartosci w TRZECH miejscach: tu, w bloku ciemnym i w silniku. Pilnuje
+  tego smoke test.
+
+  Selektor [data-motyw='jasny'] obok :root jest dla kafelkow na stronie Appearance:
+  kafelek motywu klasycznego dostaje ten atrybut i pokazuje te kolory takze wtedy,
+  gdy cala strona ma inny motyw.
 */
-:root {
+:root,
+[data-motyw='jasny'] {
   color-scheme: light;
 
-  /* powierzchnie i tekst */
+  /*
+    Powierzchnie i tekst. --tlo to strona i wnetrze pol, --karta to wszystko, co na
+    stronie lezy: karty, panele, tabele, okna, dolny pasek. W motywach klasycznych
+    oba sa takie same, w pozostalych karta odcina sie od strony.
+  */
   --tlo: #fff;
+  --karta: #fff;
   --tekst: #111;
   /*
     KONTRASTY SA ZMIERZONE, nie dobrane na oko. Asercja w test/smoke.js liczy je
@@ -55,8 +71,16 @@
   --edycja-tlo: #eef4ff;
 
   /* znaczenia */
-  /* 4,88:1 na bialym. Poprzednie #3b7ddd mialo 4,07 - ponizej progu. */
+  /*
+    Akcent w trzech rolach. --akcent to NAPIS (linki, biezaca zakladka), wiec trzyma
+    4,5:1. --akcent-ksztalt to paski postepu i ramki wyboru (3:1). Wypelnienie
+    przycisku moze byc dowolne, bo napis na nim (--na-akcencie) dobiera sie do niego.
+    4,88:1 na bialym. Poprzednie #3b7ddd mialo 4,07 - ponizej progu.
+  */
   --akcent: #2f6fd0;
+  --akcent-ksztalt: #2f6fd0;
+  --akcent-wypelnienie: #2f6fd0;
+  --na-akcencie: #fff;
   --alarm: #b00020;
   --blad-tlo: #ffecec;
   --ok: #0a7a2f;
@@ -68,6 +92,18 @@
   --uwaga-tlo: #fff8e1;
   --info-tlo: #fffbe6;
   --info-ramka: #e0d28a;
+
+  /* plakietki slow, po parze na kategorie (reguly .slowo-* nizej); kontrast >= 5,3 */
+  --slowo-dobre-tlo: #e6f4ea;
+  --slowo-dobre-tekst: #1e6b34;
+  --slowo-produktywnosc-tlo: #e8eefc;
+  --slowo-produktywnosc-tekst: #1f4fa8;
+  --slowo-trudne-tlo: #fdeaea;
+  --slowo-trudne-tekst: #a12a2a;
+  --slowo-zmeczenie-tlo: #fdf1e0;
+  --slowo-zmeczenie-tekst: #8a5a12;
+  --slowo-neutralne-tlo: #eeeeef;
+  --slowo-neutralne-tekst: #5a5a5f;
 }
 
 /*
@@ -75,7 +111,7 @@
 
   Reguła reaguje na atrybut data-motyw ustawiany przez public/js/motyw.js,
   a NIE na @media (prefers-color-scheme). To celowe: skrypt zamienia wybor
-  uzytkownika (system / jasny / ciemny) na konkretny motyw, wiec ciemna paleta
+  uzytkownika (system / dzien / noc) na konkretny motyw, wiec ciemna paleta
   jest tu w JEDNEJ kopii. Gdyby stala i w @media, i w regule atrybutowej,
   istnialyby dwie kopie tych samych kolorow - a rozjazd miedzy kopiami to blad,
   ktory w tym projekcie zdarzyl sie juz kilka razy.
@@ -91,10 +127,11 @@
   jaskrawe tlo bledu i nieczytelny akcent. Tlo jest ciemnoszare (#1c1c1e),
   a nie czarne - czysta czern przy jasnym tekscie meczy wzrok kontrastem.
 */
-:root[data-motyw='ciemny'] {
+[data-motyw='ciemny'] {
   color-scheme: dark;
 
   --tlo: #1c1c1e;
+  --karta: #1c1c1e;
   --tekst: #e8e8ea;
   --tekst-slaby: #9a9aa0;
   --ramka: #55555c;
@@ -113,6 +150,9 @@
 
   /* Akcent rozjasniony - #3b7ddd na ciemnym tle ma za maly kontrast. */
   --akcent: #6ea8fe;
+  --akcent-ksztalt: #6ea8fe;
+  --akcent-wypelnienie: #6ea8fe;
+  --na-akcencie: #1c1c1e;
   --alarm: #ff7b8a;
   --blad-tlo: #3a2226;
   --ok: #6fd48a;
@@ -121,31 +161,109 @@
   --uwaga-tlo: #332c14;
   --info-tlo: #2e2a18;
   --info-ramka: #5c5326;
+
+  /* Plakietki slow: tak samo dobrane, nie odwrocone - jaskrawe tla na ciemnym
+     krzyczalyby mocniej niz sama tresc. */
+  --slowo-dobre-tlo: #1c3325;
+  --slowo-dobre-tekst: #86d9a3;
+  --slowo-produktywnosc-tlo: #1d2b45;
+  --slowo-produktywnosc-tekst: #8fb6f5;
+  --slowo-trudne-tlo: #3a2226;
+  --slowo-trudne-tekst: #f09aa4;
+  --slowo-zmeczenie-tlo: #362b16;
+  --slowo-zmeczenie-tekst: #e0b667;
+  --slowo-neutralne-tlo: #2a2a2e;
+  --slowo-neutralne-tekst: #a8a8ae;
 }
 
 /*
-  Przelacznik motywu. Wyglada jak pozostale pozycje menu, ale nie jest linkiem -
-  to przycisk, bo zmienia stan strony, a nie prowadzi do innej sekcji.
+  KSZTALTY MOTYWU: zaokraglenia, obrysy, cienie, kroje pisma, wzor tla.
+
+  Klasyczny wyglad nie ma dla nich zmiennych. Liczba stoi w regule jako wartosc
+  zapasowa: `border-radius: var(--promien-karty, 14px)` to 14 px, dopoki motyw nie
+  poda --promien-karty. Dzieki temu widac na miejscu, ile jest bez motywu, a brak
+  motywu nie zalezy od zadnego skryptu. Komplet nazw: NAZWY_KSZTALTU w silniku.
 */
-.przelacznik-motywu {
-  padding: 3px 8px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: none;
-  font-size: 13px;
-  line-height: 1.4;
+
+/*
+  KONTROLKI W MOTYWIE. Przyciski i pola bez wlasnego stylu ("+ Add task", filtry,
+  import) rysuje przegladarka: szary przycisk, biale pole. Na pergaminie albo na
+  ciemnej zieleni wygladalyby jak z innej strony, wiec przy wybranym motywie
+  (atrybut data-szata z motyw.js) dostaja jego kolory. Motywy klasyczne atrybutu
+  nie maja i zostaja przy wygladzie z przegladarki.
+
+  Wszystko jest w :where(), czyli ma ZEROWA specyficznosc: to nowe wartosci
+  poczatkowe, a nie nadpisanie. Kazda regula nizej w pliku z nimi wygrywa - pola
+  w komorkach tabeli dalej nie maja ramek, a ikony usuwania dalej nie maja tla.
+*/
+:where([data-szata] :is(button, select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']))) {
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola);
+  background-color: var(--tlo-kontrolki);
+  color: var(--tekst);
+  font-family: inherit;
 }
 
-.przelacznik-motywu:hover {
+:where([data-szata] :is(input, textarea)) {
+  background-color: var(--tlo);
+  accent-color: var(--akcent-ksztalt);
+}
+
+@media (hover: hover) {
+  :where([data-szata] button:not(:disabled):hover) {
+    background-color: var(--tlo-naglowka-hover);
+  }
+}
+
+:where([data-szata] :focus-visible) {
+  outline-color: var(--akcent);
+}
+
+/* Podpowiedz w pustym polu, w kazdym motywie. Szarosc z przegladarki nie wie, na czym
+   stoi: na ciemnym polu miala kontrast 2,4:1. */
+::placeholder {
+  color: var(--tekst-slaby);
+  opacity: 1;
+}
+
+/*
+  Lista wyboru z wlasna strzalka (dwa trojkaty z gradientu). Safari maluje liste po
+  swojemu, szarym gradientem, i kolor tla z motywu na niej nie dziala. Listy
+  w komorkach tabeli zostaja przy strzalce z przegladarki - nie maja tla ani ramki.
+*/
+:where([data-szata] select:not(td select)) {
+  appearance: none;
+  padding: 4px 26px 4px 8px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--tekst-slaby) 50%),
+    linear-gradient(135deg, var(--tekst-slaby) 50%, transparent 50%);
+  background-position: right 13px center, right 8px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/*
+  Odnosnik do strony Appearance w naglowku. Wyglada jak pozycja menu, ale stoi poza
+  <nav>: menu to piec sekcji aplikacji i na telefonie dokladnie piec kolumn.
+*/
+.przycisk-wygladu {
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--promien-drobny, 3px);
+  color: var(--tekst);
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.przycisk-wygladu:hover {
   background: var(--tlo-naglowka);
 }
 
-/* Wybor inny niz systemowy jest wyrozniony - inaczej nie bylo by widac,
-   ze motyw jest wymuszony recznie i nie podaza juz za systemem. */
-.przelacznik-motywu:not([data-wybor='system']) {
+.przycisk-wygladu[aria-current='page'] {
   border-color: var(--ramka-kontrolki);
   background: var(--tlo-naglowka);
 }
+
 * {
   box-sizing: border-box;
 }
@@ -153,10 +271,21 @@
 body {
   margin: 0;
   padding: 16px;
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 var(--czcionka, system-ui, sans-serif);
   color: var(--tekst);
-  /* Jawne tlo - patrz color-scheme wyzej. Zebra i hover licza na to, ze plotno jest biale. */
-  background: var(--tlo);
+  /* Jawne tlo - patrz color-scheme wyzej. Zebra i hover licza na to, ze plotno jest biale.
+     Kolor i wzor osobno: wzor bywa z dwoch warstw, a skrot `background` przyjmuje kolor
+     tylko w ostatniej - z kolorem na poczatku cala regula przestaje obowiazywac. */
+  background-color: var(--tlo);
+  background-image: var(--wzor-tla, none);
+  background-size: var(--wzor-rozmiar, auto);
+}
+
+h1,
+h2,
+h3,
+.poziom-numer {
+  font-family: var(--czcionka-naglowkow, inherit);
 }
 
 h1 {
@@ -253,7 +382,10 @@ button {
 /* --- panel filtrow --- */
 
 .filtry {
-  border: 1px solid var(--ramka);
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 0);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
   margin-bottom: 12px;
   font-size: 13px;
 }
@@ -263,6 +395,12 @@ button {
   padding: 4px 8px;
   background: var(--tlo-naglowka);
   user-select: none;
+}
+
+/* W motywie panel wyglada jak kazda inna karta: bez osobnego tla pod tytulem, ktore
+   przy zaokraglonych rogach i karcie bez obrysu mialoby jasna obwodke. */
+[data-szata] .filtry > summary {
+  background: none;
 }
 
 /* Licznik aktywnych filtrow przy zwinietym panelu - inaczej krotsza lista
@@ -282,6 +420,7 @@ button {
 
 .filtr {
   border: 1px solid var(--ramka);
+  border-radius: var(--promien-pola, 0);
   padding: 4px 8px;
   margin: 0;
 }
@@ -364,8 +503,10 @@ button {
 /* --- podglad importu --- */
 
 .import {
-  border: 1px solid var(--ramka);
-  border-left: 3px solid var(--akcent);
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-left: 3px solid var(--akcent-ksztalt);
+  border-radius: var(--promien-drobny, 0);
+  background: var(--karta);
   padding: 8px;
   margin-bottom: 12px;
   font-size: 13px;
@@ -411,6 +552,7 @@ button {
 table {
   border-collapse: collapse;
   width: 100%;
+  background: var(--karta);
 }
 
 th,
@@ -542,7 +684,7 @@ td.brak-danych-xp {
 td select.plakietka {
   background: var(--tlo-kontrolki);
   border: 1px solid var(--ramka-kontrolki);
-  border-radius: 10px;
+  border-radius: var(--promien-pigulki, 10px);
   padding: 1px 4px;
 }
 /* Pola refleksji bywaja dlugie - staly limit szerokosci zamiast rozpychania tabeli. */
@@ -633,9 +775,10 @@ td.komorka-wyboru:empty::before {
   width: 320px;
   max-height: 60vh;
   overflow-y: auto;
-  background: var(--tlo);
-  border: 1px solid var(--ramka);
-  box-shadow: 0 4px 12px var(--cien);
+  background: var(--karta);
+  border: var(--obrys-warstwy, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 0);
+  box-shadow: var(--cien-warstwy, 0 4px 12px var(--cien));
   padding: 8px;
   font-size: 13px;
 }
@@ -730,9 +873,18 @@ td.komorka-wyboru:empty::before {
 }
 
 .karta {
-  border: 1px solid var(--ramka);
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 0);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
   padding: 8px 12px;
   min-width: 150px;
+}
+
+/* Karta w karcie: kolor strony zamiast drugiego cienia. W klasycznych to to samo tlo. */
+.wskaznik .karta {
+  background: var(--tlo);
+  box-shadow: none;
 }
 
 .karta .etykieta {
@@ -788,13 +940,15 @@ td.komorka-wyboru:empty::before {
 .slupek {
   display: block;
   height: 10px;
-  background: var(--akcent);
+  background: var(--akcent-ksztalt);
+  border-radius: var(--promien-drobny, 0);
   min-width: 1px;
 }
 
 .slupek-tlo {
   width: 120px;
   background: var(--tlo-toru);
+  border-radius: var(--promien-drobny, 0);
 }
 
 .brak-danych {
@@ -805,7 +959,10 @@ td.komorka-wyboru:empty::before {
 /* --- strona Postać --- */
 
 .wskaznik {
-  border: 1px solid var(--ramka);
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 0);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
   padding: 10px 12px;
   margin-bottom: 12px;
 }
@@ -834,12 +991,14 @@ td.komorka-wyboru:empty::before {
   height: 14px;
   background: var(--tlo-toru);
   border: 1px solid var(--ramka);
+  border-radius: var(--promien-drobny, 0);
   margin-bottom: 4px;
 }
 
 .postep {
   height: 100%;
-  background: var(--akcent);
+  background: var(--akcent-ksztalt);
+  border-radius: var(--promien-drobny, 0);
   min-width: 1px;
 }
 
@@ -916,7 +1075,7 @@ td.komorka-wyboru:empty::before {
   font-size: 13px;
   white-space: nowrap;
   padding: 3px 8px;
-  border-radius: 3px;
+  border-radius: var(--promien-drobny, 3px);
   /* Przezroczysta ramka trzyma stala szerokosc pozycji - bez niej wyroznienie
      biezacej strony przesuwaloby sasiadow o kilka pikseli. */
   border: 1px solid transparent;
@@ -941,6 +1100,42 @@ td.komorka-wyboru:empty::before {
   color: var(--tekst);
   font-weight: bold;
   cursor: default;
+}
+
+/*
+  IKONY LINIOWE zamiast emoji (pole "icons" motywu). HTML zostaje ten sam: emoji
+  znika przez font-size: 0, a w jego miejscu jest prostokat w kolorze napisu,
+  wyciety maska z rysunku. Dzieki temu ikona bierze kolor biezacej zakladki.
+  Rysunki sa w arkuszu, wiec nie ma chwili bez ikony, zanim dojdzie plik.
+*/
+[data-ikony='linia'] [data-zakladka='tasks'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6l1.7 1.7L8.3 4.5M3.5 13l1.7 1.7 3.1-3.2M3.5 20h4M12 6h8.5M12 13h8.5M12 20h8.5'/%3E%3C/svg%3E");
+}
+[data-ikony='linia'] [data-zakladka='journal'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7.3 4.5 3.5 4.5V18c3.8 0 6.5.5 8.5 2 2-1.5 4.7-2 8.5-2V4.5C16.7 4.5 14 5 12 6.5zM12 6.5V20'/%3E%3C/svg%3E");
+}
+[data-ikony='linia'] [data-zakladka='stats'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20v-6M12 20V4.5M19 20V10'/%3E%3C/svg%3E");
+}
+[data-ikony='linia'] [data-zakladka='projects'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+}
+[data-ikony='linia'] [data-zakladka='character'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5l8.3 4.8v9.4L12 21.5l-8.3-4.8V7.3zM12 8l1.3 2.6 2.9.4-2.1 2 .5 2.9L12 14.5l-2.6 1.4.5-2.9-2.1-2 2.9-.4z'/%3E%3C/svg%3E");
+}
+[data-ikony='linia'] [data-zakladka='appearance'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.9 0-1.5.9-2.1 2.3-2.1H18a3 3 0 0 0 3-3C21 7.6 17.2 3 12 3zM7.5 12.5h.01M9.5 8h.01M14.5 8h.01'/%3E%3C/svg%3E");
+}
+
+[data-ikony='linia'] .ikona-nawigacji {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  overflow: hidden; /* linia bazowa na dole prostokata, a nie na (zerowym) tekscie w srodku */
+  font-size: 0;
+  vertical-align: -2px;
+  background: currentColor;
+  mask: var(--ikona) center / contain no-repeat;
 }
 
 td.kol-liczba {
@@ -1242,12 +1437,12 @@ td.duplikat-daty {
   gorszym, tylko innego rodzaju. Kategorie i emoji przychodza z config/slowa.js -
   w bazie siedzi sama nazwa, wiec sortowanie i porownania ich nie widza.
 
-  Wszystkie pary tlo/tekst maja kontrast >= 5,3 w obu motywach (zmierzone).
+  Kolory kategorii stoja w palecie na gorze pliku - tam zmienia je tez motyw.
 */
 .slowo {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: var(--promien-pigulki, 10px);
   font-size: 12px;
   white-space: nowrap;
   background: var(--slowo-tlo);
@@ -1255,50 +1450,24 @@ td.duplikat-daty {
 }
 
 .slowo-dobre {
-  --slowo-tlo: #e6f4ea;
-  --slowo-tekst: #1e6b34;
+  --slowo-tlo: var(--slowo-dobre-tlo);
+  --slowo-tekst: var(--slowo-dobre-tekst);
 }
 .slowo-produktywnosc {
-  --slowo-tlo: #e8eefc;
-  --slowo-tekst: #1f4fa8;
+  --slowo-tlo: var(--slowo-produktywnosc-tlo);
+  --slowo-tekst: var(--slowo-produktywnosc-tekst);
 }
 .slowo-trudne {
-  --slowo-tlo: #fdeaea;
-  --slowo-tekst: #a12a2a;
+  --slowo-tlo: var(--slowo-trudne-tlo);
+  --slowo-tekst: var(--slowo-trudne-tekst);
 }
 .slowo-zmeczenie {
-  --slowo-tlo: #fdf1e0;
-  --slowo-tekst: #8a5a12;
+  --slowo-tlo: var(--slowo-zmeczenie-tlo);
+  --slowo-tekst: var(--slowo-zmeczenie-tekst);
 }
 .slowo-neutralne {
-  --slowo-tlo: #eeeeef;
-  --slowo-tekst: #5a5a5f;
-}
-
-/*
-  Motyw ciemny: odcienie DOBRANE, nie odwrocone mechanicznie - czysta inwersja
-  dawalaby jaskrawe tla, ktore na ciemnym tle krzycza mocniej niz sama tresc.
-  Ta sama zasada co przy palecie glownej.
-*/
-:root[data-motyw='ciemny'] .slowo-dobre {
-  --slowo-tlo: #1c3325;
-  --slowo-tekst: #86d9a3;
-}
-:root[data-motyw='ciemny'] .slowo-produktywnosc {
-  --slowo-tlo: #1d2b45;
-  --slowo-tekst: #8fb6f5;
-}
-:root[data-motyw='ciemny'] .slowo-trudne {
-  --slowo-tlo: #3a2226;
-  --slowo-tekst: #f09aa4;
-}
-:root[data-motyw='ciemny'] .slowo-zmeczenie {
-  --slowo-tlo: #362b16;
-  --slowo-tekst: #e0b667;
-}
-:root[data-motyw='ciemny'] .slowo-neutralne {
-  --slowo-tlo: #2a2a2e;
-  --slowo-tekst: #a8a8ae;
+  --slowo-tlo: var(--slowo-neutralne-tlo);
+  --slowo-tekst: var(--slowo-neutralne-tekst);
 }
 
 /*
@@ -1326,7 +1495,7 @@ td.duplikat-daty {
   padding: 5px 12px;
   border: 1px solid transparent;
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--promien-pola, 6px) var(--promien-pola, 6px) 0 0;
   background: none;
   color: var(--tekst-slaby);
   font: inherit;
@@ -1425,22 +1594,330 @@ td.duplikat-daty {
   font-size: 12px;
 }
 
+/* --- strona Appearance (wyglad.js) --------------------------------------------
+  Dwa widoki: wybor motywu i edytor. Reguly sa wspolne dla telefonu i komputera,
+  roznice stoja w bloku TELEFON.
+*/
+.wyglad {
+  max-width: 900px;
+}
+
+.wyglad [hidden] {
+  display: none;
+}
+
+.wyglad-sekcja {
+  margin: 0 0 24px;
+}
+
+.wyglad-sekcja h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.wyglad-opis {
+  margin: 8px 0;
+  max-width: 60ch;
+  color: var(--tekst-slaby);
+}
+
+/* "on now" przy tej z dwoch list, z ktorej motyw jest w uzyciu. */
+.teraz {
+  margin-left: 8px;
+  font-family: var(--czcionka, inherit);
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--ok);
+}
+
+.wyglad-przyciski {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Rzad rownych przyciskow, z ktorych wcisniety jest jeden. */
+.segmenty {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 6px;
+  max-width: 480px;
+}
+
+.segmenty button {
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 8px);
+  background: var(--tlo);
+  color: var(--tekst);
+}
+
+/* Wybrany: ramka i pogrubienie, nie tylko kolor - jak oceny na karcie dnia. */
+.segmenty button[aria-pressed='true'],
+.motyw[aria-pressed='true'] {
+  border-color: var(--akcent-ksztalt);
+  background: var(--tlo-wybrane);
+  box-shadow: inset 0 0 0 1px var(--akcent-ksztalt);
+  font-weight: bold;
+}
+
+.motywy {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.motyw {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 8px);
+  background: var(--karta);
+  color: var(--tekst);
+  text-align: center;
+}
+
+/*
+  Kafelek ma WLASNE zmienne (kolory i ksztalty swojego motywu) wpisane w .motyw-okno,
+  a rysuja go te same reguly co cala strone. Nie moze wiec pokazac czegos, czego
+  motyw po wlaczeniu nie da. Nazwa stoi poza oknem i jest w kolorach strony.
+*/
+.motyw-okno {
+  display: flex;
+  flex: 1; /* okna w rzedzie rowne, choc obrysy kart maja rozna grubosc */
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px;
+  border-radius: var(--promien-drobny, 4px);
+  background-color: var(--tlo);
+  background-image: var(--wzor-tla, none);
+  background-size: var(--wzor-rozmiar, auto);
+  color: var(--tekst);
+  font-family: var(--czcionka, system-ui, sans-serif);
+  font-weight: normal;
+}
+
+.motyw-karta {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 6px 8px;
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 12px);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
+}
+
+.motyw-probka {
+  font-family: var(--czcionka-naglowkow, inherit);
+  font-size: 17px;
+  font-weight: bold;
+  line-height: 1.1;
+}
+
+.motyw-linia {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tekst-slaby);
+  opacity: 0.6;
+}
+
+.motyw-pasek {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: var(--promien-drobny, 0);
+  background: linear-gradient(90deg, var(--akcent-ksztalt) 62%, var(--tlo-toru) 62%);
+}
+
+.motyw-guzik {
+  width: 44px;
+  height: 14px;
+  border: 1px solid var(--akcent-ksztalt);
+  border-radius: var(--promien-pola, 8px);
+  background: var(--akcent-wypelnienie);
+}
+
+.motyw[aria-pressed='true'] .motyw-nazwa::before {
+  content: '✓ ';
+}
+
+/* Edytor: probka z przyciskami zostaje na ekranie, gdy przewija sie pola. */
+.edytor {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.probka {
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  padding: 12px 14px;
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 14px);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
+}
+
+.probka-tytul {
+  display: block;
+  font-family: var(--czcionka-naglowkow, inherit);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.probka-opis {
+  display: block;
+  margin: 2px 0 8px;
+  color: var(--tekst-slaby);
+}
+
+.probka-opis b {
+  color: var(--alarm);
+}
+
+.probka table {
+  margin-top: 10px;
+  table-layout: fixed;
+}
+
+.probka .postep-tlo {
+  margin: 10px 0;
+}
+
+.probka .postep {
+  width: 62%;
+}
+
+.probka .wyglad-przyciski {
+  margin-top: 12px;
+}
+
+.edytor-gora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edytor-gora h2 {
+  margin: 0;
+}
+
+.edytor-gora h2:focus {
+  outline: none; /* fokus tylko dla czytnika ekranu: naglowek nie jest przyciskiem */
+}
+
+.pole-motywu {
+  display: block;
+  margin: 0 0 14px;
+}
+
+.pole-motywu-nazwa {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--tekst-slaby);
+}
+
+.pole-motywu input[type='text'],
+.wyglad textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 8px);
+  background: var(--tlo);
+  color: var(--tekst);
+  font: inherit;
+}
+
+.pole-motywu input[aria-invalid='true'] {
+  border-color: var(--alarm);
+}
+
+.pole-motywu input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--akcent-ksztalt);
+}
+
+.pola-obok {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+/* Kolor: probka otwiera wybor koloru, obok kod do wpisania albo wklejenia. */
+.pole-koloru {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.pole-koloru input[type='color'] {
+  width: 44px;
+  height: 100%;
+  min-height: 32px;
+  padding: 3px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 8px);
+  background: var(--tlo);
+  cursor: pointer;
+}
+
+.wyglad summary {
+  cursor: pointer;
+  margin-bottom: 10px;
+  color: var(--akcent);
+}
+
+.wyglad textarea {
+  display: block;
+  max-width: 560px;
+  margin-bottom: 8px;
+  font-family: ui-monospace, Consolas, 'DejaVu Sans Mono', monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.bledy-motywu {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  color: var(--alarm);
+}
+
+.bledy-motywu:empty {
+  display: none;
+}
+
 /* --- okna i dymki (okna.js) -------------------------------------------------
   Okno zamiast confirm()/prompt() i dymek z `title` na ekranie dotykowym. Oba
   powstaja dopiero na zadanie, wiec na komputerze bez otwartego okna strona
-  wyglada jak wczesniej. Kolory: tylko pary z testu kontrastu (przycisk to tekst
-  --tlo na tle --alarm / --akcent - ta sama para co --alarm / --akcent na --tlo).
+  wyglada jak wczesniej. Kolory: tylko pary z testu kontrastu (czerwony przycisk to
+  tekst --tlo na tle --alarm - ta sama para co --alarm na --tlo).
 */
 .okno {
   box-sizing: border-box;
   width: calc(100% - 32px);
   max-width: 420px;
   padding: 20px;
-  border: 1px solid var(--ramka);
-  border-radius: 14px;
-  background: var(--tlo);
+  border: var(--obrys-warstwy, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 14px);
+  background: var(--karta);
   color: var(--tekst);
-  box-shadow: 0 12px 40px var(--cien);
+  box-shadow: var(--cien-warstwy, 0 12px 40px var(--cien));
 }
 
 .okno::backdrop {
@@ -1466,7 +1943,7 @@ td.duplikat-daty {
   margin-bottom: 16px;
   padding: 6px 8px;
   border: 1px solid var(--ramka-kontrolki);
-  border-radius: 8px;
+  border-radius: var(--promien-pola, 8px);
   background: var(--tlo);
   color: var(--tekst);
   font: inherit;
@@ -1478,18 +1955,21 @@ td.duplikat-daty {
   gap: 8px;
 }
 
-.okno-przyciski button {
+.okno-przyciski button,
+.wyglad-przyciski button,
+.edytor-gora button {
   padding: 6px 14px;
   border: 1px solid var(--ramka-kontrolki);
-  border-radius: 8px;
+  border-radius: var(--promien-pola, 8px);
   background: var(--tlo);
   color: var(--tekst);
 }
 
-.okno-przyciski .przycisk-glowny-okna {
-  border-color: var(--akcent);
-  background: var(--akcent);
-  color: var(--tlo);
+.okno-przyciski .przycisk-glowny-okna,
+.wyglad-przyciski .przycisk-glowny-okna {
+  border-color: var(--akcent-ksztalt);
+  background: var(--akcent-wypelnienie);
+  color: var(--na-akcencie);
 }
 
 /* Czerwony przycisk: odroznia "usun na zawsze" od zwyklego "OK". */
@@ -1505,11 +1985,11 @@ td.duplikat-daty {
   box-sizing: border-box;
   max-width: min(300px, calc(100vw - 16px));
   padding: 8px 12px;
-  border: 1px solid var(--ramka);
-  border-radius: 10px;
-  background: var(--tlo);
+  border: var(--obrys-warstwy, 1px solid var(--ramka));
+  border-radius: var(--promien-pola, 10px);
+  background: var(--karta);
   color: var(--tekst);
-  box-shadow: 0 4px 16px var(--cien);
+  box-shadow: var(--cien-warstwy, 0 4px 16px var(--cien));
   font-size: 14px;
   line-height: 1.35;
 }
@@ -1604,7 +2084,16 @@ td.duplikat-daty {
     text-overflow: ellipsis;
   }
 
-  .przelacznik-motywu {
+  .przycisk-wygladu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .przycisk-wygladu .ikona-nawigacji {
     font-size: 18px;
   }
 
@@ -1632,10 +2121,10 @@ td.duplikat-daty {
     min-width: 260px;
     margin-top: 4px;
     padding: 10px;
-    background: var(--tlo);
-    border: 1px solid var(--ramka);
-    border-radius: 10px;
-    box-shadow: 0 6px 20px var(--cien);
+    background: var(--karta);
+    border: var(--obrys-warstwy, 1px solid var(--ramka));
+    border-radius: var(--promien-karty, 10px);
+    box-shadow: var(--cien-warstwy, 0 6px 20px var(--cien));
   }
 
   .akcje-dodatkowe .wybor-profilu {
@@ -1656,7 +2145,7 @@ td.duplikat-daty {
     grid-template-columns: repeat(5, 1fr);
     gap: 0;
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: var(--tlo);
+    background: var(--karta);
     border-top: 1px solid var(--ramka);
   }
 
@@ -1679,12 +2168,25 @@ td.duplikat-daty {
     line-height: 1;
   }
 
+  /* Nazwa zakladki z motywu moze byc dluzsza niz kolumna paska. */
+  .podpis-nawigacji {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-ikony='linia'] .ikona-nawigacji {
+    width: 22px;
+    height: 22px;
+    font-size: 0;
+  }
+
   /* Biezaca strona: kolor akcentu i kreska u gory, bez tla kafelka. */
   .nawigacja a[aria-current='page'] {
     background: none;
     color: var(--akcent);
     font-weight: bold;
-    box-shadow: inset 0 3px 0 var(--akcent);
+    box-shadow: inset 0 3px 0 var(--akcent-ksztalt);
   }
 
   /* --- komunikat ("saved", bledy) na dole ekranu, nad paskiem ------------- */
@@ -1696,10 +2198,10 @@ td.duplikat-daty {
     bottom: calc(var(--pasek-dolny) + env(safe-area-inset-bottom) + 8px);
     z-index: 25;
     padding: 10px 14px;
-    border: 1px solid var(--ramka);
-    border-radius: 10px;
-    background: var(--tlo);
-    box-shadow: 0 4px 16px var(--cien);
+    border: var(--obrys-warstwy, 1px solid var(--ramka));
+    border-radius: var(--promien-pola, 10px);
+    background: var(--karta);
+    box-shadow: var(--cien-warstwy, 0 4px 16px var(--cien));
     font-size: 15px;
     text-align: center;
   }
@@ -1815,7 +2317,7 @@ td.duplikat-daty {
     z-index: 30;
     width: auto;
     max-height: 60vh;
-    border-radius: 10px;
+    border-radius: var(--promien-karty, 10px);
     font-size: 16px;
   }
 
@@ -1827,16 +2329,17 @@ td.duplikat-daty {
 
   /*
     Jeden wpis od gory do dolu. Kolory tylko z palety i tylko w parach sprawdzanych
-    testem kontrastu: tekst na --tlo / --tlo-wybrane, akcent na --tlo.
+    testem kontrastu: tekst na --karta / --tlo / --tlo-wybrane, akcent na --karta.
     Wybrana ocena i plakietka maja ZNACZNIK, nie tylko kolor (✓ i ramka akcentu).
   */
   .karta-dnia {
     display: block;
     margin: 0 0 20px;
     padding: 4px 14px 14px;
-    border: 1px solid var(--ramka);
-    border-radius: 14px;
-    background: var(--tlo);
+    border: var(--obrys-karty, 1px solid var(--ramka));
+    border-radius: var(--promien-karty, 14px);
+    background: var(--karta);
+    box-shadow: var(--cien-karty, none);
   }
 
   .karta-nawigacja {
@@ -1871,15 +2374,15 @@ td.duplikat-daty {
     text-align: center;
   }
 
-  /* Akcent jako tlo, --tlo jako tekst: ta sama para co "akcent na tle" z testu kontrastu
-     (w obu motywach), tylko odwrocona - kontrast sie nie zmienia. */
+  /* Wypelnienie moze byc dowolnym kolorem z motywu, takze zblizonym do karty -
+     obwodka --akcent-ksztalt (3:1) pilnuje, zeby przycisk mial widoczny brzeg. */
   .przycisk-glowny {
     width: 100%;
     margin-top: 8px;
-    border: none;
-    border-radius: 10px;
-    background: var(--akcent);
-    color: var(--tlo);
+    border: 1px solid var(--akcent-ksztalt);
+    border-radius: var(--promien-pola, 10px);
+    background: var(--akcent-wypelnienie);
+    color: var(--na-akcencie);
     font-weight: bold;
   }
 
@@ -1913,7 +2416,7 @@ td.duplikat-daty {
     width: 100%;
     padding: 8px 10px;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 8px;
+    border-radius: var(--promien-pola, 8px);
     background: var(--tlo);
     color: var(--tekst);
     font: inherit;
@@ -1939,7 +2442,7 @@ td.duplikat-daty {
     min-width: 0;
     padding: 6px 0;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 10px;
+    border-radius: var(--promien-pola, 10px);
     background: var(--tlo);
     color: var(--tekst);
   }
@@ -1956,8 +2459,8 @@ td.duplikat-daty {
   .oceny-przyciski button[aria-pressed='true'],
   .plakietka-wyboru[aria-pressed='true'] {
     background: var(--tlo-wybrane);
-    border-color: var(--akcent);
-    box-shadow: inset 0 0 0 1px var(--akcent);
+    border-color: var(--akcent-ksztalt);
+    box-shadow: inset 0 0 0 1px var(--akcent-ksztalt);
     font-weight: bold;
   }
 
@@ -1973,7 +2476,7 @@ td.duplikat-daty {
     align-items: center;
     padding: 4px 10px;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 22px;
+    border-radius: var(--promien-pigulki, 22px);
     background: var(--tlo);
     color: var(--tekst);
   }
@@ -1981,7 +2484,7 @@ td.duplikat-daty {
   .plakietka-wyboru[aria-pressed='true']::before {
     content: '✓';
     margin-right: 6px;
-    color: var(--akcent);
+    color: var(--akcent-ksztalt);
   }
 
   .plakietka-wyboru .slowo {
@@ -2050,6 +2553,7 @@ td.duplikat-daty {
   #tabela-zadan tbody {
     display: block;
     min-width: 0;
+    background: none; /* miedzy kartami widac strone, nie tabele */
   }
 
   #tabela-zadan thead {
@@ -2060,9 +2564,10 @@ td.duplikat-daty {
     display: flex;
     flex-direction: column;
     margin: 0 0 10px;
-    border: 1px solid var(--ramka);
-    border-radius: 12px;
-    background: var(--tlo);
+    border: var(--obrys-karty, 1px solid var(--ramka));
+    border-radius: var(--promien-karty, 12px);
+    background: var(--karta);
+    box-shadow: var(--cien-karty, none);
     overflow: hidden;
   }
 
@@ -2083,13 +2588,14 @@ td.duplikat-daty {
     background: var(--blad-tlo);
   }
 
-  /* Znaczniki, ktore w tabeli siedza na pierwszej komorce, na karcie ida na lewa krawedz. */
+  /* Znaczniki, ktore w tabeli siedza na pierwszej komorce, na karcie ida na lewa krawedz.
+     Cien karty jest dopisany drugi raz: box-shadow to jedna wlasciwosc, nie dwie. */
   #tabela-zadan tbody tr[data-stan='Blok'] {
-    box-shadow: inset 3px 0 0 var(--alarm);
+    box-shadow: inset 3px 0 0 var(--alarm), var(--cien-karty, 0 0 transparent);
   }
 
   #tabela-zadan tbody tr.poza-filtrami {
-    box-shadow: inset 3px 0 0 var(--uwaga);
+    box-shadow: inset 3px 0 0 var(--uwaga), var(--cien-karty, 0 0 transparent);
   }
 
   #tabela-zadan tbody td {
@@ -2223,7 +2729,7 @@ td.duplikat-daty {
     width: auto;
     padding: 0 8px;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 8px;
+    border-radius: var(--promien-pola, 8px);
     background: var(--tlo);
     color: var(--tekst);
   }
@@ -2241,7 +2747,7 @@ td.duplikat-daty {
   #tabela-zadan .kol-akcje button {
     padding: 8px 12px;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 8px;
+    border-radius: var(--promien-pola, 8px);
     background: var(--tlo);
     color: var(--tekst);
   }
@@ -2295,6 +2801,7 @@ td.duplikat-daty {
   #tabela-projektow tbody {
     display: block;
     min-width: 0;
+    background: none;
   }
 
   #tabela-projektow thead {
@@ -2312,13 +2819,14 @@ td.duplikat-daty {
     align-items: center;
     margin: 0 0 10px;
     padding: 4px 8px 8px 14px;
-    border: 1px solid var(--ramka);
-    border-radius: 12px;
-    background: var(--tlo);
+    border: var(--obrys-karty, 1px solid var(--ramka));
+    border-radius: var(--promien-karty, 12px);
+    background: var(--karta);
+    box-shadow: var(--cien-karty, none);
   }
 
   #tabela-projektow tbody tr[data-stan='Blok'] {
-    box-shadow: inset 3px 0 0 var(--alarm);
+    box-shadow: inset 3px 0 0 var(--alarm), var(--cien-karty, 0 0 transparent);
   }
 
   #tabela-projektow tbody td {
@@ -2399,7 +2907,7 @@ td.duplikat-daty {
     width: 100%;
     padding: 0 8px;
     border: 1px solid var(--ramka-kontrolki);
-    border-radius: 8px;
+    border-radius: var(--promien-pola, 8px);
     background: var(--tlo);
     color: var(--tekst);
   }
@@ -2490,6 +2998,11 @@ td.duplikat-daty {
     font-size: 14px;
   }
 
+  /* Przyciski maja tu 44 px, a kolumna miala 28: pole zaslanialo brzeg minusa. */
+  .atrybut {
+    grid-template-columns: minmax(0, 150px) 44px 70px 44px;
+  }
+
   /* Formularz zakupu: pola jedno pod drugim, na cala szerokosc. */
   .formularz-zakupu {
     flex-direction: column;
@@ -2499,6 +3012,68 @@ td.duplikat-daty {
   .formularz-zakupu input {
     width: 100%;
     padding: 8px 10px;
+  }
+
+  /* --- strona Appearance ---------------------------------------------------- */
+
+  /* Trzy kafelki w rzedzie: obie listy i przelacznik mieszcza sie na jednym ekranie. */
+  .motywy {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .motyw {
+    padding: 5px;
+  }
+
+  .motyw-okno {
+    padding: 7px;
+  }
+
+  .motyw-nazwa {
+    font-size: 13px;
+  }
+
+  .segmenty {
+    max-width: none;
+  }
+
+  .segmenty button {
+    padding: 8px 2px;
+    font-size: 15px;
+  }
+
+  .edytor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* Tabele sa na telefonie kartami, wiec probka tabeli tylko zabieralaby miejsce. */
+  .probka table {
+    display: none;
+  }
+
+  /* Aplikacja z ekranu glownego nie ma paska Safari: przyklejona probka weszlaby pod zegar. */
+  .probka {
+    top: max(8px, env(safe-area-inset-top));
+  }
+
+  .probka .wyglad-przyciski button {
+    flex: 1;
+  }
+
+  .pole-motywu-nazwa {
+    font-size: 14px;
+  }
+
+  .pole-motywu input[type='text'],
+  .wyglad textarea {
+    padding: 8px 10px;
+  }
+
+  .wyglad summary {
+    padding: 11px 0;
+    margin-bottom: 0;
   }
 
   /* --- szerokie tabele: przewijanie w bok we wlasnym okienku -------------- */
@@ -2520,6 +3095,7 @@ td.duplikat-daty {
 
   .statystyki table {
     display: block;
+    width: fit-content; /* inaczej tlo tabeli siega dalej niz jej kolumny */
     max-width: 100%;
     overflow-x: auto;
   }

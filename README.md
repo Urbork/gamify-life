@@ -262,50 +262,128 @@ OD i DO — zawsze widać, jaki zakres jest naprawdę użyty, i można go ręczn
 > Zamiana to jedna linijka opisana w komentarzu przy `pasujeZakresDat`
 > w [public/js/zadania.js](public/js/zadania.js).
 
-### Motyw jasny i ciemny
+### Wygląd i motywy
 
-**Cała paleta siedzi w zmiennych CSS** w `:root` — w ciałach reguł nie ma ani jednego
-literału koloru. Dzięki temu motyw ciemny to jeden blok nadpisujący zmienne, a nie
-polowanie po kilkunastu miejscach.
+Ikona 🎨 w nagłówku każdej strony prowadzi do strony **Appearance**. Wybiera się tam **dwa
+motywy, dzienny i nocny**, oraz to, kiedy który działa:
 
-W nagłówku każdej strony jest **przełącznik** o trzech stanach:
+| Tryb | Zachowanie |
+| --- | --- |
+| Automatic (domyślny) | idzie za ustawieniem urządzenia (`prefers-color-scheme`), reaguje na zmianę w trakcie |
+| Always day | stale motyw dzienny |
+| Always night | stale motyw nocny |
 
-| Stan | Ikona | Zachowanie |
+O miejscu motywu decyduje jasność jego tła: jasny jest dzienny, ciemny nocny. Dotknięcie
+motywu od razu go pokazuje. W trybie Automatic motyw nocny dotknięty w dzień jest podglądem,
+bo włączy się dopiero z trybem ciemnym urządzenia. W obu stałych trybach wskazanie motywu
+z drugiej listy przestawia też tryb.
+
+Do wyboru jest dziesięć motywów. Na początku działają dwa klasyczne, **Classic light**
+i **Classic dark**, czyli wygląd sprzed wersji 2.7.0. Pozostałe to Daylight, Quest log,
+Arcade, Sorbet i High contrast na dzień oraz Midnight, Terminal i Pine na noc. Każdy można
+przerobić na własny („Customise”), można też wylosować nowy („Surprise me”).
+
+**Motyw zmienia wygląd, nie układ:** kolory, krój pisma, zaokrąglenia, obrysy, cienie, wzór
+tła, ikony i nazwy zakładek. Nie przestawia elementów ekranu i nie przyjmuje własnego CSS.
+
+#### Motyw jako tekst
+
+Motyw to kilka linii JSON. Tyle wystarcza, żeby powstał cały „Quest log”:
+
+```json
+{
+  "name": "Quest log",
+  "background": "#efe6d2",
+  "accent": "#7c2d35",
+  "font": "serif",
+  "radius": 3,
+  "border": "thin",
+  "shadow": "none",
+  "labels": {
+    "tasks": "Quests",
+    "journal": "Chronicle",
+    "stats": "Records",
+    "projects": "Campaigns",
+    "character": "Hero"
+  }
+}
+```
+
+Ten tekst można na stronie Appearance skopiować, poprawić i wkleić z powrotem, także na
+innym urządzeniu. Przycisk „Copy the request for Claude” kopiuje opis formatu dla
+asystenta AI: wystarczy dopisać, jaki motyw ma powstać, i wkleić odpowiedź.
+
+| Pole | Wartości | Gdy pominięte |
 | --- | --- | --- |
-| systemowy (domyślny) | 🖥️ | idzie za `prefers-color-scheme`, reaguje na zmianę w trakcie |
-| jasny | ☀️ | wymuszony, niezależnie od systemu |
-| ciemny | 🌙 | wymuszony, niezależnie od systemu |
+| `name` | do 24 znaków | wymagane |
+| `background` | `#rrggbb`, wyraźnie jasny albo wyraźnie ciemny | wymagane |
+| `accent` | `#rrggbb` | wymagane |
+| `font` | `system`, `rounded`, `serif`, `mono` | `system` |
+| `headings` | krój nagłówków, wartości jak w `font`; ustawia się go tylko w tekście | taki jak `font` |
+| `radius` | zaokrąglenie rogów, od 0 do 24 px | 14 |
+| `border` | obrys kart: `none`, `thin`, `thick` | `none` |
+| `shadow` | `none`, `soft`, `hard` | `soft` |
+| `pattern` | wzór tła: `none`, `dots`, `grid`, `lines` | `none` |
+| `icons` | ikony zakładek: `line`, `emoji` | `line` |
+| `labels` | nazwy zakładek `tasks`, `journal`, `stats`, `projects`, `character`, do 11 znaków | nazwy z menu |
+| `tokens` | pojedyncze kolory: `card`, `text`, `muted`, `border`, `good`, `warning`, `danger` | policzone |
 
-Trzy stany, nie dwa: sam przełącznik jasny/ciemny odebrałby możliwość podążania
-za systemem. Wybór inny niż systemowy jest wyróżniony ramką — inaczej nie byłoby
-widać, że motyw jest wymuszony ręcznie.
+> `rounded` działa na iPhonie i w Safari na Macu. W innych przeglądarkach zostaje zwykły krój
+> systemowy, bo aplikacja nie pobiera żadnych plików czcionek.
 
-> **To jedyny stan trzymany po stronie przeglądarki** w całym projekcie (`localStorage`).
-> Reszta aplikacji świadomie go unika — widok domyślny zadań nie zapamiętuje nawet
-> „Pokaż wszystkie". Wyjątek jest tu uzasadniony: bez zapisu wybór gasłby przy każdym
-> przejściu między stronami. Brak dostępu do `localStorage` (tryb prywatny, zablokowane
-> dane witryn) nie jest błędem — oznacza po prostu powrót do ustawienia systemu.
+**Reszta palety jest liczona i zawsze czytelna.** `public/js/silnik-motywow.js` z tła i akcentu
+wylicza komplet zmiennych CSS. Każdy kolor napisu sprawdza na wszystkich tłach, na których
+ten napis staje (karta, zebra, wiersz pod kursorem, wiersz z błędem): 4,5:1 dla tekstu,
+3:1 dla ramek kontrolek. Gdy podany kolor tego nie spełnia, bierze najbliższy czytelny
+odcień i mówi o tym w edytorze. Kolory napisów z `tokens` przechodzą tę samą kontrolę,
+więc nie da się wkleić motywu z nieczytelnym tekstem.
 
-**Ciemna paleta istnieje w JEDNEJ kopii**, w regule `:root[data-motyw='ciemny']`.
-To skrypt zamienia wybór na konkretny motyw i ustawia atrybut; gdyby paleta stała
-dodatkowo w `@media (prefers-color-scheme: dark)`, byłyby dwie kopie tych samych
-kolorów — a rozjazd między kopiami to błąd, który w tym projekcie zdarzył się
-już kilka razy.
+**Motyw to dane, nie CSS.** Kolor przechodzi przez jeden wzorzec, liczba ma granice, reszta
+to wybór z listy. Żaden tekst z motywu nie trafia do stylów, więc cudzy motyw nie może
+zepsuć strony ani niczego z sieci wczytać.
 
-`public/js/motyw.js` ładuje się **synchronicznie w `<head>`**, przed pierwszym
-malowaniem — inaczej przy wyborze ciemnym mignęłaby jasna strona.
+#### Co pamięta przeglądarka
+
+Motyw to **jedyna rzecz trzymana po stronie przeglądarki** w całym projekcie. Reszta aplikacji
+świadomie tego unika: widok domyślny zadań nie zapamiętuje nawet „Pokaż wszystkie”.
+Wyjątek jest uzasadniony, bo bez zapisu wybór gasłby przy każdym przejściu między stronami.
+
+| Klucz | Zawartość |
+| --- | --- |
+| `gamify-life:motyw` | tryb: `jasny` albo `ciemny`, brak klucza znaczy Automatic. Nazwa i wartości sprzed 2.7.0, więc wcześniejszy wybór działa po aktualizacji i po jej cofnięciu |
+| `gamify-life:motywy` | motyw dzienny, nocny i własne motywy (najwyżej 30). Klucza nie ma, dopóki wszystko jest domyślne |
+| `gamify-life:szkic-motywu` | niezapisany motyw po wyjściu ze strony w trakcie edycji (`sessionStorage`, znika z zamknięciem karty) |
+
+> **Ustawienia są osobne na każdym urządzeniu i nie ma ich w kopii zapasowej.** Wyczyszczenie
+> danych witryny kasuje własne motywy, więc motyw, na którym zależy, warto skopiować jako tekst.
+> Brak dostępu do pamięci przeglądarki (tryb prywatny, zablokowane dane witryn) nie jest
+> błędem: aplikacja wraca wtedy do klasycznego wyglądu według ustawienia systemu.
+
+#### Klasyczny wygląd stoi w stylach
+
+**Cała paleta siedzi w zmiennych CSS** na początku `style.css`; w ciałach reguł nie ma literałów
+koloru (jedyny wyjątek to półprzezroczysta zasłona pod oknem). Motywy klasyczne nie korzystają
+z silnika: `motyw.js` ustawia tylko atrybut `data-motyw`. Przy każdym innym motywie wpisuje
+policzone wartości jako te same zmienne w styl `<html>`, gdzie wygrywają z arkuszem.
+
+**Ciemna paleta istnieje w JEDNEJ kopii**, w regule `[data-motyw='ciemny']`. To skrypt
+zamienia wybór na konkretny motyw i ustawia atrybut; gdyby paleta stała dodatkowo
+w `@media (prefers-color-scheme: dark)`, byłyby dwie kopie tych samych kolorów, a rozjazd
+między kopiami to błąd, który w tym projekcie zdarzył się już kilka razy.
+
+Oba skrypty ładują się **synchronicznie w `<head>`**, przed pierwszym malowaniem. Inaczej przy
+motywie innym niż domyślny mignęłaby jasna strona.
 
 `color-scheme` przestawia się razem z paletą. Bez tego kontrolki rysowane przez
-przeglądarkę — `<select>`, `<input type="date">` z ikoną kalendarza — zostałyby jasne
-na ciemnym wierszu; to dokładnie odwrotny problem niż ten, który rozwiązywała pierwotna
-deklaracja `color-scheme: light`.
+przeglądarkę, czyli `<select>` i `<input type="date">` z ikoną kalendarza, zostałyby jasne
+na ciemnym wierszu.
 
 Odcienie są **dobrane, nie odwrócone mechanicznie**: czysta inwersja dałaby jaskrawe tło
-błędu i nieczytelny akcent. Tło jest ciemnoszare (`#1c1c1e`), a nie czarne — czysta czerń
-przy jasnym tekście męczy wzrok kontrastem. Akcent rozjaśniony do `#6ea8fe`, bo `#3b7ddd`
+błędu i nieczytelny akcent. Tło jest ciemnoszare (`#1c1c1e`), a nie czarne, bo czysta czerń
+przy jasnym tekście męczy wzrok kontrastem. Akcent rozjaśniony do `#6ea8fe`, bo `#2f6fd0`
 ma na ciemnym tle za mały kontrast.
 
-Zmierzone kontrasty w motywie ciemnym (próg WCAG AA dla zwykłego tekstu to **4,5**):
+Zmierzone kontrasty w klasycznym motywie ciemnym (próg WCAG AA dla zwykłego tekstu to **4,5**):
 
 | Element | Kontrast |
 | --- | --- |
@@ -315,6 +393,18 @@ Zmierzone kontrasty w motywie ciemnym (próg WCAG AA dla zwykłego tekstu to **4
 | link menu | 7,1 |
 | tekst słaby (podsumowanie) | 6,1 |
 | nagłówek tabeli | 5,1 |
+
+#### Jak coś dołożyć
+
+- **Gotowy motyw:** wpis na liście `GOTOWE` w `silnik-motywow.js`, w formacie jak wyżej, z własnym
+  `id`. Kafelek pojawi się sam, a smoke test policzy kontrasty.
+- **Nowy kolor w stylach:** wartość w palecie jasnej, w ciemnej i w `zbudujPalete()` w silniku. Brak
+  w którymkolwiek z trzech miejsc oblewa smoke test.
+- **Nowy kształt** (na przykład kolejne zaokrąglenie): nazwa w `NAZWY_KSZTALTU`, wartość
+  w `policzZmienne()` i użycie z wartością zapasową, `var(--promien-karty, 14px)`. Wartość
+  zapasowa to klasyczny wygląd; test pilnuje, żeby była przy każdym użyciu.
+- **Nowa zakładka w menu:** klucz w `ZAKLADKI`, ten sam klucz w `data-zakladka` na wszystkich
+  stronach i rysunek ikony w `style.css`. Zgodności tych trzech list też pilnuje test.
 
 ### Domyślne ograniczenie widoku
 
@@ -1142,7 +1232,7 @@ routes/projekty.js           REST API projektów
 public/index.html            zadania — szkielet strony i nagłówki tabeli
 public/dziennik.html         dziennik — j.w.
 public/js/dziennik.js        render, sortowanie, edycja inline, eksport dziennika
-public/css/style.css         styl (paleta w zmiennych CSS, motyw jasny i ciemny)
+public/css/style.css         styl (palety klasyczne w zmiennych CSS, blok TELEFON)
 public/js/api.js             wspólny wrapper na fetch    — do użycia w każdym module
 public/js/csv.js             generowanie i pobieranie CSV — j.w.
 public/js/filtr-dat.js       arytmetyka dat i presety zakresu — j.w.
@@ -1152,6 +1242,10 @@ public/js/reguly-statystyk.js czyste obliczenia statystyk
 public/statystyki.html       strona statystyk
 public/postac.html           strona postaci (XP, waluta)
 public/projekty.html         strona projektów
+public/wyglad.html           strona Appearance (motywy)
+public/js/silnik-motywow.js  czyste liczenie motywów: kolory, kontrasty, format
+public/js/motyw.js           wybór motywu: zapis w przeglądarce, wpisanie w stronę
+public/js/wyglad.js          ekran wyboru i edytor motywów
 public/js/projekty.js        renderowanie projektów
 public/js/postac.js          renderowanie strony postaci
 public/js/statystyki.js      renderowanie statystyk
