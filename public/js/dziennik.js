@@ -912,6 +912,7 @@
   }
 
   function renderuj() {
+    przebudowaCzeka = false;
     const fokus = zapamietajFokus();
     const wszystkie = doWyswietlenia();
     elWiersze.replaceChildren(...wszystkie.slice(0, limitWidoku).map(zbudujWiersz));
@@ -991,10 +992,46 @@
    * (np. po edycji daty poza wybrany zakres) - listy maja wtedy rozne dlugosci.
    */
   function kolejnoscSieZmienila() {
-    const oczekiwana = doWyswietlenia().map((w) => w.id);
+    // Tylko tyle, ile tabela pokazuje. Porownanie z CALA lista przebudowywalo tabele po
+    // kazdym zapisie, gdy wpisow bylo wiecej niz `limitWidoku`, i gubilo pisany wlasnie tekst.
+    const oczekiwana = doWyswietlenia().slice(0, limitWidoku).map((w) => w.id);
     const obecna = [...elWiersze.children].map((tr) => Number(tr.dataset.id));
     return oczekiwana.length !== obecna.length || oczekiwana.some((id, i) => id !== obecna[i]);
   }
+
+  /*
+    PRZEBUDOWA PO ZAPISIE CZEKA, GDY KTOS PISZE W TABELI.
+
+    renderuj() wyrzuca z dokumentu wszystkie wiersze, a litery, ktorych nie ma jeszcze
+    w bazie, znikaja razem ze stara komorka. Odpowiedz na zapis przychodzi po sieci,
+    wiec spoza domu potrafi trafic w srodek slowa pisanego juz w nastepnym polu.
+    Zalegla przebudowa rusza przy nastepnym zapisie albo po wyjsciu z tabeli.
+  */
+  let przebudowaCzeka = false;
+  let zapisyWToku = 0;
+
+  function piszeWTabeli() {
+    const el = document.activeElement;
+    return Boolean(el) && elWiersze.contains(el) && el.isContentEditable;
+  }
+
+  /** Przebudowuje tabele, jesli kolejnosc sie zmienila i wolno. Zwraca, czy to zrobila. */
+  function przebudujPoZapisie() {
+    przebudowaCzeka = kolejnoscSieZmienila();
+    if (!przebudowaCzeka || piszeWTabeli()) return false;
+    renderuj();
+    return true;
+  }
+
+  // setTimeout, bo w chwili `focusout` nastepne pole nie ma jeszcze fokusu.
+  // Zapis w toku sam sprawdzi kolejnosc po odpowiedzi - wczesniej tabela pokazalaby stary tekst.
+  elWiersze.addEventListener('focusout', () => {
+    if (!przebudowaCzeka) return;
+    setTimeout(() => {
+      const wTabeli = elWiersze.contains(document.activeElement);
+      if (przebudowaCzeka && zapisyWToku === 0 && !wTabeli) przebudujPoZapisie();
+    });
+  });
 
   /** Synchronizuje wiersz z lokalna kopia danych, bez przebudowy tabeli. */
   function zaktualizujWiersz(tr) {
@@ -1040,6 +1077,7 @@
   let kolejkaZapisow = Promise.resolve();
 
   function zapiszPole(id, pole, wartosc) {
+    zapisyWToku++;
     kolejkaZapisow = kolejkaZapisow.then(() => wykonajZapis(id, pole, wartosc));
     return kolejkaZapisow;
   }
@@ -1050,13 +1088,14 @@
       wpisy.set(id, zaktualizowany);
       oznaczBladZapisu(id, false);
 
-      if (kolejnoscSieZmienila()) {
-        renderuj(); // renderuj() samo odswieza znaczniki duplikatow
-      } else {
+      if (!przebudujPoZapisie()) {
         const tr = elWiersze.querySelector(`tr[data-id="${id}"]`);
         if (tr) zaktualizujWiersz(tr);
-        // Sciezka bez przebudowy tabeli - znaczniki trzeba przeliczyc osobno.
+        // Sciezka bez przebudowy tabeli - to, co renderuj() odswieza samo, trzeba przeliczyc osobno.
+        // Karta dnia edytuje tez wpisy spoza widocznych wierszy, wiec liczby pod tabela moga sie zmienic.
         odswiezDuplikatyDat();
+        odswiezPodsumowanie();
+        odswiezDoladowanie(doWyswietlenia().length);
       }
       zaktualizujKarte();
 
@@ -1065,6 +1104,8 @@
       oznaczBladZapisu(id, true);
       przywrocPole(id, pole);
       pokazStatus(e.message, 'blad');
+    } finally {
+      zapisyWToku--;
     }
   }
 

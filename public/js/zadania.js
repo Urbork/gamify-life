@@ -730,6 +730,7 @@
   }
 
   function renderuj() {
+    przebudowaCzeka = false;
     const fokus = zapamietajFokus();
     const wszystkie = doWyswietlenia();
     elWiersze.replaceChildren(...wszystkie.slice(0, limitWidoku).map(zbudujWiersz));
@@ -786,10 +787,46 @@
    * rozne dlugosci.
    */
   function kolejnoscSieZmienila() {
-    const oczekiwana = doWyswietlenia().map((z) => z.id);
+    // Tylko tyle, ile tabela pokazuje. Porownanie z CALA lista przebudowywalo tabele po
+    // kazdym zapisie, gdy zadan bylo wiecej niz `limitWidoku`, i gubilo pisany wlasnie tekst.
+    const oczekiwana = doWyswietlenia().slice(0, limitWidoku).map((z) => z.id);
     const obecna = [...elWiersze.children].map((tr) => Number(tr.dataset.id));
     return oczekiwana.length !== obecna.length || oczekiwana.some((id, i) => id !== obecna[i]);
   }
+
+  /*
+    PRZEBUDOWA PO ZAPISIE CZEKA, GDY KTOS PISZE W TABELI.
+
+    renderuj() wyrzuca z dokumentu wszystkie wiersze, a litery, ktorych nie ma jeszcze
+    w bazie, znikaja razem ze stara komorka. Odpowiedz na zapis przychodzi po sieci,
+    wiec spoza domu potrafi trafic w srodek slowa pisanego juz w nastepnym polu.
+    Zalegla przebudowa rusza przy nastepnym zapisie albo po wyjsciu z tabeli.
+  */
+  let przebudowaCzeka = false;
+  let zapisyWToku = 0;
+
+  function piszeWTabeli() {
+    const el = document.activeElement;
+    return Boolean(el) && elWiersze.contains(el) && el.isContentEditable;
+  }
+
+  /** Przebudowuje tabele, jesli kolejnosc sie zmienila i wolno. Zwraca, czy to zrobila. */
+  function przebudujPoZapisie() {
+    przebudowaCzeka = kolejnoscSieZmienila();
+    if (!przebudowaCzeka || piszeWTabeli()) return false;
+    renderuj();
+    return true;
+  }
+
+  // setTimeout, bo w chwili `focusout` nastepne pole nie ma jeszcze fokusu.
+  // Zapis w toku sam sprawdzi kolejnosc po odpowiedzi - wczesniej tabela pokazalaby stary tekst.
+  elWiersze.addEventListener('focusout', () => {
+    if (!przebudowaCzeka) return;
+    setTimeout(() => {
+      const wTabeli = elWiersze.contains(document.activeElement);
+      if (przebudowaCzeka && zapisyWToku === 0 && !wTabeli) przebudujPoZapisie();
+    });
+  });
 
   /** Przelicza kolumne wyliczana i znacznik brakujacych danych do XP. */
   function odswiezWyliczone(tr) {
@@ -952,6 +989,7 @@
   /** Zapisuje jedno pole jednego zadania. Wywolywane z handlerow blur/change. */
   async function zapisz(tr, pole, wartosc) {
     const id = Number(tr.dataset.id);
+    zapisyWToku++;
     try {
       const zaktualizowane = await api.patch(`/api/zadania/${id}`, { [pole]: wartosc });
       zadania.set(id, zaktualizowane);
@@ -959,8 +997,7 @@
 
       // Przebudowa tylko wtedy, gdy zmiana faktycznie przesuwa wiersze
       // (np. zmiana stanu na "Zrobione" albo edycja kolumny, po ktorej sortujemy).
-      if (kolejnoscSieZmienila()) renderuj();
-      else {
+      if (!przebudujPoZapisie()) {
         zaktualizujWiersz(tr);
         odswiezPodsumowanie();
       }
@@ -981,6 +1018,8 @@
       tr.classList.add('blad-zapisu');
       przywrocKomorke(tr, pole);
       pokazStatus(e.message, 'blad');
+    } finally {
+      zapisyWToku--;
     }
   }
 

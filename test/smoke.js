@@ -3151,6 +3151,98 @@ async function testujKolejnoscKolumnProjektow(reguly) {
 }
 
 /*
+  TEKST PISANY PODCZAS ZAPISU INNEGO POLA (zadania i dziennik).
+
+  Tabela rysuje pierwsze `limitWidoku` wierszy, a porownanie szlo z cala lista. Przy
+  21 pasujacych wierszach kazdy zapis przebudowywal wiec tabele i wyrzucal z dokumentu
+  komorke, w ktorej ktos juz pisal: "dzisiaj spokojny wieczor" trafialo do bazy jako
+  "ocinoosjiid". Druga droga do tego samego: zmiana, ktora NAPRAWDE przesuwa wiersze
+  (np. data), a odpowiedz serwera przychodzi w srodku nastepnego slowa.
+
+  Funkcje siedza w modulach z DOM-em, wiec test wycina je z pliku i uruchamia na atrapach.
+*/
+async function testujPrzebudowePoZapisie() {
+  sekcja('TEKST PISANY PODCZAS ZAPISU INNEGO POLA');
+
+  const wytnij = (js, nazwa) => {
+    const i = js.indexOf(`  function ${nazwa}(`);
+    return i < 0 ? '' : js.slice(i, js.indexOf('\n  }\n', i) + 4);
+  };
+
+  for (const [plik, zapis] of [
+    ['zadania.js', 'async function zapisz('],
+    ['dziennik.js', 'async function wykonajZapis('],
+  ]) {
+    const js = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'js', plik), 'utf8');
+    const kod = ['kolejnoscSieZmienila', 'piszeWTabeli', 'przebudujPoZapisie'].map((n) => wytnij(js, n)).join('\n');
+
+    // 45 pasujacych, na ekranie pierwsze 20 - tak wyglada widok z przyciskiem "Load 20 more".
+    const wszystkie = Array.from({ length: 45 }, (_, i) => ({ id: i + 1 }));
+    const komorka = { isContentEditable: true };
+    const lista = { isContentEditable: false };
+    const proba = (oczekiwane, naEkranie, aktywny = null) => {
+      const srodowisko = {
+        doWyswietlenia: () => oczekiwane,
+        limitWidoku: 20,
+        elWiersze: {
+          children: naEkranie.map((z) => ({ dataset: { id: String(z.id) } })),
+          contains: (el) => el === komorka || el === lista,
+        },
+        document: { activeElement: aktywny },
+        renderuj: () => {
+          srodowisko.przebudowy++;
+          srodowisko.przebudowaCzeka = false;
+        },
+        przebudowaCzeka: false,
+        przebudowy: 0,
+      };
+      vm.createContext(srodowisko);
+      vm.runInContext(kod, srodowisko, { filename: plik });
+      const wynik = vm.runInContext('przebudujPoZapisie()', srodowisko);
+      return `${wynik} ${srodowisko.przebudowy} ${srodowisko.przebudowaCzeka}`;
+    };
+
+    const widoczne = wszystkie.slice(0, 20);
+    const zamienione = [wszystkie[1], wszystkie[0], ...wszystkie.slice(2)];
+    const bezTrzeciego = wszystkie.filter((z) => z.id !== 3);
+    // Kolejno: co zwrocila, ile razy przebudowala, czy przebudowa czeka.
+    sprawdzListe(
+      `${plik}: przebudowa tylko wtedy, gdy zmienily sie WIDOCZNE wiersze, i nigdy pod piszacym`,
+      [
+        `45 pasuje, 20 widac, bez zmian: ${proba(wszystkie, widoczne)}`,
+        `bez zmian, ktos pisze: ${proba(wszystkie, widoczne, komorka)}`,
+        `inna kolejnosc: ${proba(zamienione, widoczne)}`,
+        `wiersz wypadl z filtra: ${proba(bezTrzeciego, widoczne)}`,
+        `inna kolejnosc, ktos pisze: ${proba(zamienione, widoczne, komorka)}`,
+        `inna kolejnosc, fokus na liscie wyboru: ${proba(zamienione, widoczne, lista)}`,
+      ],
+      [
+        '45 pasuje, 20 widac, bez zmian: false 0 false',
+        'bez zmian, ktos pisze: false 0 false',
+        'inna kolejnosc: true 1 false',
+        'wiersz wypadl z filtra: true 1 false',
+        'inna kolejnosc, ktos pisze: false 0 true',
+        'inna kolejnosc, fokus na liscie wyboru: true 1 false',
+      ]
+    );
+
+    const k = js.indexOf(zapis);
+    // Bez komentarzy: te wspominaja renderuj() z nazwy.
+    const cialoZapisu = (k < 0 ? '' : js.slice(k, js.indexOf('\n  }\n', k))).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    sprawdz(
+      `${plik}: zapis pola nie wola renderuj() z pominieciem tej reguly`,
+      /przebudujPoZapisie\(\)/.test(cialoZapisu) && !/renderuj\(\)/.test(cialoZapisu)
+    );
+    const r = wytnij(js, 'renderuj');
+    const f = js.indexOf("elWiersze.addEventListener('focusout'");
+    sprawdz(
+      `${plik}: zalegla przebudowa rusza po wyjsciu z tabeli i kasuje ja kazde renderuj()`,
+      /przebudowaCzeka = false/.test(r) && f > 0 && /przebudujPoZapisie\(\)/.test(js.slice(f, js.indexOf('\n  });\n', f)))
+    );
+  }
+}
+
+/*
   Komunikaty ("saved", bledy) znikaja same NA KAZDEJ stronie.
 
   Na telefonie komunikat to okienko przypiete nad dolnym paskiem. Na stronach
@@ -4485,6 +4577,7 @@ async function main() {
     await testujKarteDnia(reguly);
     await testujKolejnoscKolumnZadan(reguly);
     await testujKolejnoscKolumnProjektow(reguly);
+    await testujPrzebudowePoZapisie();
     await testujOknaIKomunikaty();
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
