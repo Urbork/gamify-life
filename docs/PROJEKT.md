@@ -31,6 +31,9 @@ ręcznie albo importem CSV z Notion; wychodzą eksportem CSV i codzienną kopią
 - [x] Plakietki emoji dla stanu, priorytetu, trudności i obszaru
 - [x] Skróty klawiszowe: `n` (nowe zadanie), `w` (przełącz widok)
 - [x] Podświetlenie edytowanego wiersza i błysk po zapisie
+- [x] Tekst pisany podczas zapisu innego pola już nie znika (zadania i dziennik). Przy ponad
+      20 wierszach w widoku każdy zapis przebudowywał tabelę i „dzisiaj spokojny wieczor”
+      trafiał do bazy jako „ocinoosjiid”. Zmierzone przy odpowiedzi serwera po 0, 60 i 400 ms
 
 ### Dziennik
 - [x] Tabela wpisów z 18 kolumnami, edycja w miejscu
@@ -155,7 +158,7 @@ okienko ma 420 px i stoi na środku.
 
 ### Infrastruktura
 - [x] Migracje wersjonowane przez `PRAGMA user_version` (10 migracji)
-- [x] Smoke test — 503 asercje, izolowana baza tymczasowa
+- [x] Smoke test — ponad 500 asercji, izolowana baza tymczasowa
 - [x] Czyste reguły w osobnych plikach, testowane bez przeglądarki
 - [x] Codzienna kopia zapasowa CSV z rotacją
 - [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a): konsekwencja (serie,
@@ -268,5 +271,6 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 | Pola projektu **tylko** w `public/js/pola-projektow.js` | `pola-projektow.js`, `projekty.js`, `test/smoke.js` | Ta sama zasada co zadania i dziennik. Tabela projektów nie ma `data-kolumna`, więc test porównuje pary klasa=podpis z nagłówkami |
 | Karta projektu: `<tr>` jako **siatka**, bez `display` na `<td>` | `style.css` | Elementy siatki same przestają być komórkami tabeli, więc test higieny CSS nie potrzebuje kolejnego wyjątku |
 | Zapis projektu **odświeża wiersz w miejscu**, nie przebudowuje tabeli | `public/js/projekty.js` | Przebudowa wyrzucała z dokumentu pole, w którym ktoś już pisał — tekst wpisany przed odpowiedzią serwera przepadał |
+| Przebudowa tabeli po zapisie **tylko** przez `przebudujPoZapisie()` | `zadania.js`, `dziennik.js`, `test/smoke.js` | Porównuje wyłącznie widoczne wiersze (`limitWidoku`) i czeka, gdy ktoś pisze w komórce tekstowej. `renderuj()` wyrzuca z dokumentu całą tabelę razem z literami, których nie ma jeszcze w bazie. Zaległa przebudowa rusza przy następnym zapisie albo po wyjściu z tabeli |
 | Każdy komunikat w `#status` **znika sam** (1,5 s, błąd 8 s), pilnowane testem | `public/js/*.js`, `test/smoke.js` | Na telefonie komunikat to okienko nad dolnym paskiem; komunikat bez timera zasłaniał dół strony na stałe |
 | Pomiary 390 px przeglądarką w **jednorazowym kontenerze**, poza repo | — | Testy DOM w projekcie dalej odrzucone (patrz „Pomysły”): Playwright nie jest zależnością projektu, służy tylko do pomiaru przed i po zmianie |
