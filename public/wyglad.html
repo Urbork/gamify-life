@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      viewport-fit=cover: strona siega pod zaokraglone rogi i pasek gestow iPhone'a,
+      a CSS odsuwa od nich tresc przez env(safe-area-inset-*). Bez tego dolny pasek
+      nawigacji stalby nad pustym, bialym paskiem.
+      Ten blok jest IDENTYCZNY na wszystkich stronach - pilnuje tego smoke test.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Gamify" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/ikony/ikona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/ikony/apple-touch-icon.png" />
+    <title>Appearance</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <!--
+      Motyw ustawiany SYNCHRONICZNIE, przed pierwszym malowaniem - inaczej przy
+      wyborze ciemnym mignelaby jasna strona. Stad zwykle <script> w <head>,
+      bez defer i bez async. Silnik (liczenie kolorow) musi byc przed motyw.js.
+    -->
+    <script src="/js/silnik-motywow.js"></script>
+    <script src="/js/motyw.js"></script>
+  </head>
+  <body>
+    <header class="pasek">
+      <h1>Appearance</h1>
+      <!--
+        Menu jest IDENTYCZNE na wszystkich stronach - ta sama kolejnosc, ten sam
+        komplet pozycji. Wczesniej kazda strona miala wlasny podzbior (na "Postaci"
+        brakowalo "Projektow"), wiec z menu nie dalo sie odczytac, co w ogole istnieje.
+
+        Biezaca strone znaczy aria-current="page" - to jedyna roznica miedzy plikami.
+        Atrybut niesie informacje takze dla czytnikow ekranu, a CSS wyroznia go wizualnie.
+
+        Strzalki celowo usuniete: sugerowaly kolejnosc ("Dziennik -&gt;", "&lt;- Zadania"),
+        ktorej miedzy tymi stronami nie ma.
+
+        Na telefonie to samo menu jest dolnym paskiem (style.css, blok TELEFON).
+        Zgodnosc menu miedzy stronami pilnuje smoke test.
+
+        data-zakladka to klucz, pod ktorym motyw moze podac wlasna nazwe zakladki
+        (motyw.js wpisuje ja w .podpis-nawigacji i w <h1>).
+      -->
+      <nav class="nawigacja" aria-label="App sections">
+        <a href="/index.html" data-zakladka="tasks"><span class="ikona-nawigacji" aria-hidden="true">📋</span> <span class="podpis-nawigacji">Tasks</span></a>
+        <a href="/dziennik.html" data-zakladka="journal"><span class="ikona-nawigacji" aria-hidden="true">📓</span> <span class="podpis-nawigacji">Journal</span></a>
+        <a href="/statystyki.html" data-zakladka="stats"><span class="ikona-nawigacji" aria-hidden="true">📊</span> <span class="podpis-nawigacji">Stats</span></a>
+        <a href="/projekty.html" data-zakladka="projects"><span class="ikona-nawigacji" aria-hidden="true">📁</span> <span class="podpis-nawigacji">Projects</span></a>
+        <a href="/postac.html" data-zakladka="character"><span class="ikona-nawigacji" aria-hidden="true">🎮</span> <span class="podpis-nawigacji">Character</span></a>
+      </nav>
+      <!-- Wyglad i motywy. Poza <nav>, bo menu to piec sekcji: na telefonie piec kolumn paska. -->
+      <a id="przycisk-wygladu" class="przycisk-wygladu" href="/wyglad.html" aria-current="page" data-zakladka="appearance" aria-label="Appearance" title="Appearance"><span class="ikona-nawigacji" aria-hidden="true">🎨</span></a>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
+    </header>
+
+    <!--
+      Dwa widoki tej samej strony, zawsze widoczny jest jeden:
+        #widok-wyboru - ktory motyw w dzien, ktory w nocy, motyw jako tekst;
+        #widok-edycji - wlasny motyw, z podgladem calej strony na zywo.
+      Obsluga: public/js/wyglad.js. Kolory liczy silnik-motywow.js, zapis robi motyw.js.
+      Ustawienia zostaja w tej przegladarce - serwer o motywach nic nie wie.
+    -->
+    <main id="wyglad" class="wyglad">
+      <div id="widok-wyboru">
+        <section class="wyglad-sekcja">
+          <h2 id="tytul-pory">Day and night</h2>
+          <div id="wybor-pory" class="segmenty" role="group" aria-labelledby="tytul-pory">
+            <button type="button" data-wybor="system">Automatic</button>
+            <button type="button" data-wybor="jasny">Always day</button>
+            <button type="button" data-wybor="ciemny">Always night</button>
+          </div>
+          <p id="opis-pory" class="wyglad-opis" role="status"></p>
+          <button id="zakoncz-podglad" type="button" hidden>End preview</button>
+        </section>
+
+        <section class="wyglad-sekcja">
+          <h2 id="tytul-dnia">Day theme<span id="teraz-dzien" class="teraz" hidden>on now</span></h2>
+          <div id="motywy-dzien" class="motywy" role="group" aria-labelledby="tytul-dnia"></div>
+        </section>
+
+        <section class="wyglad-sekcja">
+          <h2 id="tytul-nocy">Night theme<span id="teraz-noc" class="teraz" hidden>on now</span></h2>
+          <div id="motywy-noc" class="motywy" role="group" aria-labelledby="tytul-nocy"></div>
+        </section>
+
+        <section class="wyglad-sekcja">
+          <h2>Make it yours</h2>
+          <p class="wyglad-opis">
+            Pick a background and an accent. The app works out the other colours and keeps all text readable.
+          </p>
+          <div class="wyglad-przyciski">
+            <button id="zmien-motyw" type="button" class="przycisk-glowny-okna"></button>
+            <button id="wylosuj-motyw" type="button">Surprise me</button>
+            <button id="usun-motyw" type="button" hidden>Delete</button>
+          </div>
+        </section>
+
+        <section class="wyglad-sekcja">
+          <h2 id="tytul-tekstu">Theme as text</h2>
+          <p class="wyglad-opis">
+            Themes stay on this device. To move one to another device, copy it here and paste it there.
+          </p>
+          <textarea
+            id="tekst-motywu"
+            rows="7"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            aria-labelledby="tytul-tekstu"
+          ></textarea>
+          <ul id="bledy-motywu" class="bledy-motywu" role="alert"></ul>
+          <div class="wyglad-przyciski">
+            <button id="kopiuj-motyw" type="button">Copy</button>
+            <button id="wklej-motyw" type="button">Paste</button>
+            <button id="uzyj-tekstu" type="button">Use this text</button>
+          </div>
+          <p class="wyglad-opis">
+            Claude can write a theme for you. Copy the request, add what you want, for example “an autumn forest at
+            dusk”, and paste the answer above.
+          </p>
+          <div class="wyglad-przyciski">
+            <button id="kopiuj-prosbe" type="button">Copy the request for Claude</button>
+          </div>
+        </section>
+      </div>
+
+      <div id="widok-edycji" class="edytor" hidden>
+        <!--
+          Probka z klas, ktorych uzywaja prawdziwe strony. Same dane sa wymyslone, wiec
+          czytnik ekranu je pomija. Save i Discard sa prawdziwe: pokazuja, jak wygladaja
+          przyciski, i zostaja pod reka, gdy przewija sie pola.
+        -->
+        <section class="probka" aria-label="Preview">
+          <div aria-hidden="true">
+            <span class="probka-tytul">Evening walk</span>
+            <span class="probka-opis"><b>2 days overdue</b> · High</span>
+            <span class="slowo slowo-dobre">🙂 Happy</span>
+            <span class="slowo slowo-produktywnosc">🎨 Creative</span>
+            <span class="slowo slowo-trudne">🌧️ Difficult</span>
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Status</th><th>Days left</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Water the plants</td><td>Planned</td><td>3</td></tr>
+                <tr><td>Fix the bike</td><td>In progress</td><td class="po-terminie">-2</td></tr>
+                <tr data-stan="Zrobione"><td>Call the library</td><td>Done</td><td>0</td></tr>
+              </tbody>
+            </table>
+            <div class="postep-tlo"><div class="postep"></div></div>
+          </div>
+          <div class="wyglad-przyciski">
+            <button id="odrzuc-motyw" type="button">Discard</button>
+            <button id="zapisz-motyw" type="button" class="przycisk-glowny-okna">Save theme</button>
+          </div>
+        </section>
+
+        <div class="wyglad-sekcja">
+          <div class="edytor-gora">
+            <h2 id="tytul-edytora" tabindex="-1">Your theme</h2>
+            <button id="losuj-dalej" type="button">Surprise me</button>
+          </div>
+          <p id="uwagi-motywu" class="wyglad-opis" role="status"></p>
+
+          <label class="pole-motywu">
+            <span class="pole-motywu-nazwa">Name</span>
+            <input id="nazwa-motywu" type="text" autocomplete="off" />
+          </label>
+
+          <!-- Pola kolorow, wyborow i nazw zakladek buduje wyglad.js z list silnika. -->
+          <div id="kolory-motywu" class="pola-obok"></div>
+          <div id="wybory-motywu"></div>
+          <details>
+            <summary>Rename the tabs</summary>
+            <div id="nazwy-zakladek" class="pola-obok"></div>
+          </details>
+        </div>
+      </div>
+    </main>
+
+    <script src="/js/okna.js"></script>
+    <script src="/js/wyglad.js"></script>
+  </body>
+</html>

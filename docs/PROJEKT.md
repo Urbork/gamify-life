@@ -16,6 +16,7 @@ w `data/baza.db` i przeżywa restart. Testy: `npm run test:smoke`.
 
 Pięć stron: **Zadania**, **Dziennik**, **Projekty**, **Statystyki**, **Postać**. Dane wchodzą
 ręcznie albo importem CSV z Notion; wychodzą eksportem CSV i codzienną kopią zapasową.
+Szósta strona, **Appearance**, służy tylko do wyboru motywu i nie jest w menu (ikona 🎨 w nagłówku).
 
 ## Zrobione
 
@@ -153,6 +154,23 @@ Okienko: 358 px (16 px marginesu z każdej strony), przyciski 44 px wysokości p
 pole zmiany nazwy 16 px. Na komputerze (1280 px) 0 różnych pikseli na pięciu stronach;
 okienko ma 420 px i stoi na środku.
 
+### Wygląd i motywy
+- [x] Osobny motyw na dzień i na noc, przełączane z ustawieniem urządzenia albo na stałe
+- [x] Dziesięć motywów: dwa klasyczne (wygląd sprzed 2.7.0, włączone na początku) i osiem nowych
+- [x] **Własny motyw z dwóch kolorów** i kilku wyborów z listy (krój pisma, rogi, obrys, cień, wzór
+      tła, ikony i nazwy zakładek). Podgląd na żywo całej strony, losowanie, najwyżej 30 zapisanych
+- [x] Resztę palety liczy silnik i przy każdym napisie sprawdza kontrast na wszystkich tłach,
+      na których ten napis staje; za słaby kolor poprawia i mówi o tym w edytorze
+- [x] Motyw jako kilka linii JSON: kopiowanie, wklejanie, gotowa prośba do asystenta AI
+- [x] Zapis w przeglądarce, osobno na każdym urządzeniu. Baza i API o motywach nie wiedzą
+- [x] Przy okazji, w każdym motywie: przycisk „−” przy atrybutach nie wchodzi na telefonie pod pole
+      z liczbą (było 10 px), podpowiedzi w pustych polach są wyraźniejsze (w ciemnym 2,4 → 4,0:1)
+
+Pomiar w jednorazowym kontenerze: osiem nowych motywów w trzech szerokościach ekranu, w silniku
+Chrome i Safari, 0 nieczytelnych napisów, 0 uciętych nazw zakładek, 0 miejsc do dotknięcia poniżej
+44 px na telefonie. Klasyczny wygląd porównany zrzutami sprzed zmiany (70 widoków): różnice tylko
+w ikonie nagłówka, w dwóch poprawkach z ostatniego punktu i w rogach przycisku na karcie dnia.
+
 ### Infrastruktura
 - [x] Migracje wersjonowane przez `PRAGMA user_version` (10 migracji)
 - [x] Smoke test — 503 asercje, izolowana baza tymczasowa
@@ -171,6 +189,7 @@ było dużo.
 
 | Wersja | Co ją wyznacza |
 | --- | --- |
+| **2.7.0** | Motywy do wyboru i własne: strona Appearance, osobny motyw na dzień i na noc, silnik liczący paletę z dwóch kolorów. Baza i API bez zmian. Domyślny wygląd zostaje klasyczny; przełącznik jasny/ciemny z nagłówka zastąpiła ikona 🎨, a wybór zrobiony wcześniej działa dalej — stąd MNIEJSZA |
 | **2.6.0** | Interfejs na telefonie, etap 5: własne okienka zamiast `confirm()`/`prompt()`, jeden wspólny komunikat w `#status`, dymki `title` na ekranie dotykowym. Baza i API bez zmian, na komputerze bez zmian poza samym okienkiem — stąd MNIEJSZA |
 | **2.5.0** | Interfejs na telefonie, etap 4: projekty jako karty, statystyki i postać w szerokości ekranu, komunikaty znikają same. Na komputerze zmienione tylko stany projektów (angielskie etykiety, szersza kolumna) i znikający komunikat w nagłówku Postaci i Statystyk. Baza i API bez zmian — stąd MNIEJSZA |
 | **2.4.0** | Interfejs na telefonie, etap 3: zadania jako lista kart, wspólna lista pól zadania dla tabeli i karty, naprawiony błysk po zapisie. Baza i API bez zmian, na komputerze bez zmian — stąd MNIEJSZA |
@@ -222,6 +241,11 @@ było dużo.
   po ukończeniu. Szczegółowy plan był już raz ustalony, nigdy nie wdrożony.
 - **Dostęp zdalny przez Tailscale** — aplikacja jest lokalna; Tailscale dałby dostęp
   z telefonu bez wystawiania czegokolwiek publicznie.
+- **Jeden motyw na wszystkich urządzeniach** — dziś każda przeglądarka pamięta własny, a przenosi
+  się go jako tekst. Wspólny wymagałby miejsca na serwerze (nowa ścieżka API i zapis w bazie).
+- **Zauważone przy sprawdzaniu motywów, obecne też w klasycznym wyglądzie:** na telefonie otwarty
+  filtr projektów poszerza stronę zadań z 390 do 515 px; pola na karcie zadania nie mają nazwy dla
+  czytnika ekranu; kilka szarych podpisów klasycznego wyglądu ma kontrast 4,2–4,5:1, tuż pod progiem.
 - **Przepisanie interfejsu na React** — dziś czysty JS bez kroku budowania. Zmiana
   oznaczałaby porzucenie zasady „zero zależności frontendowych". **Rozważone 2026-12-12
   i odrzucone** na rzecz odświeżenia bez frameworka — patrz „Decyzje”.
@@ -251,14 +275,22 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 | Duplikat zadania powstaje w SQL (`INSERT ... SELECT`) | `routes/zadania.js` | Reguła „bez stanu i bez daty zakończenia" musi być wymuszona po stronie bazy — inaczej kopia naliczyłaby XP za niewykonaną pracę |
 | **Wyśrodkowanie etykiet ocen — ostatni dzień po staremu: 2026-09-06** | `config/mapowanie-ocen.js` | Skrajności były martwe (5 w 1,2–3,1% wpisów), a środek stał nie tam, gdzie trzeba (nastrój: mode 4 przez słowo „Neutralny"). Etykiety zmieniono, **liczby nie** — ale zmienia to zachowanie, więc szereg czasowy ma tu próg. **Data ustalona ze znaczników czasu, nie z pamięci:** commit `2f2d73e` ma `2026-09-06 20:56`, a wpis z tego dnia powstał o `20:14` — pierwszy dzień na nowych etykietach to 2026-09-07. Stała `DATA_ZMIANY_KALIBRACJI` w `reguly-statystyk.js` oznacza porównania przechodzące przez tę granicę |
 | **Interfejs po angielsku, wartości w bazie po polsku** | `config/slowniki.js` | `zadania.stan` trzyma `Plan/Czeka/W trakcie/Zrobione` w 527 rekordach i jest treścią eksportu CSV. Migracja wartości unieważniłaby 41 kopii zapasowych, więc mapujemy etykiety — ta sama zasada co kolumna `stres` przy polu „Calm". Nagłówki CSV zostają polskie |
-| Kontrasty palety **liczone w teście**, nie dobierane na oko | `public/css/style.css` | Kolory to jedyna warstwa, której nie sprawdzi ani test danych, ani test DOM-u, a psują się po cichu. Progi: 4,5:1 tekst, 3:1 obramowania kontrolek — w obu motywach |
+| Kontrasty palety **liczone w teście**, nie dobierane na oko | `public/css/style.css` | Kolory to jedyna warstwa, której nie sprawdzi ani test danych, ani test DOM-u, a psują się po cichu. Progi: 4,5:1 tekst, 3:1 obramowania kontrolek — w obu motywach klasycznych i w każdym motywie z silnika |
 | **Dwa rodzaje obramowań** — `--ramka` (siatka) i `--ramka-kontrolki` | `public/css/style.css` | Mają różne zadania i różne progi. Siatka o kontraście 3:1 dominuje nad treścią przy 21 kolumnach; obramowanie kontrolki musi mówić „to się klika" |
+| Motyw to **dane, nie CSS** | `public/js/silnik-motywow.js` | Dwa kolory, liczba i wybory z list. Własny CSS w motywie dałby się wkleić z sieci i mógłby zepsuć stronę albo coś z niej wysłać; tekst z motywu nie trafia do stylów. Pilnuje smoke test |
+| Kontrast poprawia **silnik**, nie człowiek | `silnik-motywow.js` (`dobierz`, `PARY`) | Jeden kolor napisu staje na kilkunastu tłach (zebra, kursor, błąd zapisu), więc ręczny dobór prędzej czy później któreś przeoczy. Test liczy pary dla motywów wbudowanych, skrajnych i losowych |
+| Klasyczny wygląd stoi **w `style.css`**, silnik go nie liczy | `style.css`, `motyw.js` | Domyślny wygląd ma nie zależeć od skryptu. Kształt ma klasyczną wartość jako zapasową w regule: `var(--promien-karty, 14px)`. Pilnuje smoke test |
+| Kolor w stylach ma wartość w **trzech** miejscach: paleta jasna, ciemna, `zbudujPalete()` | `style.css`, `silnik-motywow.js` | Brak w jednym z nich mieszałby kolory dwóch motywów po cichu. Test porównuje komplety nazw |
+| Wzór tła przez `background-image`, nigdy w skrócie `background` | `style.css` | Wzór bywa z dwóch warstw, a skrót przyjmuje kolor tylko w ostatniej. Z kolorem na początku cała reguła przestaje działać i strona robi się biała (zdarzyło się w motywie Arcade) |
+| Klucz `gamify-life:motyw` z wartościami `jasny`/`ciemny` **zostaje bez zmian** | `public/js/motyw.js` | Sprzed motywów. Dzięki temu wcześniejszy wybór działa po aktualizacji i po jej cofnięciu. Nowe ustawienia mają osobny klucz |
+| Appearance **poza menu**, w nagłówku | `public/*.html` | Menu to pięć sekcji aplikacji i dokładnie pięć kolumn dolnego paska na telefonie. Szósta zwęziłaby każdą z nich dla strony otwieranej raz na jakiś czas |
+| Zmiana trybu systemu sprawdzana też przy **powrocie do strony** | `public/js/motyw.js` | Silnik Safari potrafi pominąć zdarzenie, gdy strona niczego nie rysuje, a telefon przechodzi w tryb ciemny zwykle z aplikacją w tle |
 | Migracja 7 była rozstrzygalna **jednorazowo** | `db/migracje.js` | `T00:00` dało się zinterpretować tylko dlatego, że przed przełącznikiem zegara północy nie dało się ustawić celowo. Dziś to samo rozumowanie już nie działa |
 | **Interfejs na telefonie bez frameworka (2026-12-12)** | `public/` | Problemy na telefonie brały się z układu (szerokie tabele, czcionka 13–14 px, przyciski 22–25 px), nie z braku frameworka. React wymagałby przepisania ~4,7 tys. linii z opisanymi pułapkami, budowania w Dockerfile i przepisania 6 grup testów. Wybrane: etapy na obecnym kodzie |
 | Reguły telefonu **wyłącznie** w bloku `@media (max-width: 760px)` | `public/css/style.css` | Komputer ma zostać bez zmian — sprawdzane porównaniem zrzutów 1280 px. Reguła dla telefonu poza blokiem zmienia też widok na komputerze |
 | Szerokie tabele w opakowaniu `.przewijanie-poziome`, a nie przewijanie całej strony | `index.html`, `dziennik.html`, `projekty.html` | Gdy strona jest szersza niż ekran, przeglądarka telefonu poszerza cały obszar strony i przypięty dolny pasek wypada poza widok (zmierzone). Cena: nagłówek tabeli na telefonie nie przykleja się do góry ekranu |
 | `!important` **tylko** przy czcionce pól w bloku telefonu | `public/css/style.css` | Starsze reguły ustawiają `font: inherit` w kontenerach 13 px i wygrywałyby specyficznością — iOS znów przybliżałby stronę |
-| Menu i blok `<head>` identyczne na wszystkich stronach, **pilnowane testem kolejności** | `public/*.html`, `test/smoke.js` | Pięć stron to pięć kopii bez szablonu. Test porównuje całe listy (adres, ikona, podpis), a nie liczbę pozycji — zamiana dwóch linków miejscami zachowuje liczbę |
+| Menu i blok `<head>` identyczne na wszystkich stronach, **pilnowane testem kolejności** | `public/*.html`, `test/smoke.js` | Sześć stron to sześć kopii bez szablonu. Test porównuje całe listy (adres, ikona, podpis), a nie liczbę pozycji — zamiana dwóch linków miejscami zachowuje liczbę |
 | Pola dziennika **tylko** w `public/js/pola-dziennika.js` | `pola-dziennika.js`, `dziennik.js`, `test/smoke.js` | Tabela, karta dnia i eksport CSV biorą listę stąd. Druga kopia w `dziennik.js` oznaczałaby dwa widoki, które mogą się rozjechać — test oblewa, gdy się pojawi, i porównuje podpisy z nagłówkami tabeli |
 | Karta i tabela zapisują przez **`zapiszPole()`**, odświeżają przez **`ustawWartoscPola()`** | `public/js/dziennik.js` | Osobna droga zapisu dla karty dawałaby rozjazd przy błędzie (cofnięte w jednym widoku, nie w drugim). Zapisy w kolejce: odpowiedzi PATCH wracające w innej kolejności nadpisywałyby nowszy stan starszym |
 | Karta dnia pokazuje **najnowszy** wpis dnia i wymienia pozostałe | `pola-dziennika.js` (`wpisDnia`) | `data` nie ma `UNIQUE` (patrz wyżej) — dzień może mieć kilka wpisów i żaden nie może zniknąć po cichu |
