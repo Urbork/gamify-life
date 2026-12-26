@@ -3900,6 +3900,158 @@ async function testujDatyCalodzienne(reguly) {
   dziedziczy: stan "Zrobione" wraz z data zamkniecia doliczylby XP za prace,
   ktorej nikt nie wykonal.
 */
+/*
+  Zadanie z jednego zdania (skrot na telefonie). Reguly sprawdzamy wprost z podstawiona
+  data, a przez HTTP tylko to, co nalezy do trasy: kody, wartosci domyslne, brak smieci.
+*/
+async function testujSzybkieZadania() {
+  sekcja('SZYBKIE ZADANIE Z TEKSTU');
+
+  const { rozpoznajTermin, potwierdzenie } = require('../lib/termin-z-tekstu');
+  const SOBOTA = '2026-12-26';
+  const przypadki = (opis, pary, dzisiaj = SOBOTA) =>
+    sprawdzListe(
+      opis,
+      pary.map(([tekst]) => {
+        const w = rozpoznajTermin(tekst, dzisiaj);
+        return w && `${w.nazwa} | ${w.termin}`;
+      }),
+      pary.map(([, wynik]) => wynik)
+    );
+
+  // Osiem przykladow ze zlecenia, kazdy osobno - to one opisuja, co ma dzialac.
+  for (const [tekst, wynik] of [
+    ['jutro nadać paczkę', 'Nadać paczkę | 2026-12-27'],
+    ['W środę o 17:30 dentysta.', 'Dentysta | 2026-12-30T17:30'],
+    ['w sobotę umyć auto', 'Umyć auto | 2027-01-02'],
+    ['za dwa tygodnie przegląd', 'Przegląd | 2027-01-09'],
+    ['5 stycznia przegląd auta', 'Przegląd auta | 2027-01-05'],
+    ['kupić bilety na piątek', 'Kupić bilety na piątek | 2026-12-26'],
+    ['w środku regału posprzątać', 'W środku regału posprzątać | 2026-12-26'],
+    ['jutro', 'Jutro | 2026-12-27'],
+  ]) przypadki(`przyklad: ${tekst}`, [[tekst, wynik]]);
+
+  przypadki('dni wzgledne, wielkosc liter, przecinek, spacje i kropka', [
+    ['dziś pranie', 'Pranie | 2026-12-26'],
+    ['DZISIAJ, pranie', 'Pranie | 2026-12-26'],
+    ['  Pojutrze\n  zakupy  itd. ', 'Zakupy itd | 2026-12-28'],
+    ['jutro. Pranie', 'Pranie | 2026-12-27'],
+    ['kupić mleko...', 'Kupić mleko... | 2026-12-26'],
+    ['jutro 5 jajek', '5 jajek | 2026-12-27'],
+  ]);
+  przypadki('kazdy dzien tygodnia, zawsze po dzisiejszym', [
+    ['w niedzielę x', 'X | 2026-12-27'],
+    ['w poniedziałek x', 'X | 2026-12-28'],
+    ['we wtorek x', 'X | 2026-12-29'],
+    ['w środę x', 'X | 2026-12-30'],
+    ['w czwartek x', 'X | 2026-12-31'],
+    ['w piątek x', 'X | 2027-01-01'],
+    ['w sobotę x', 'X | 2027-01-02'],
+  ]);
+  przypadki('polskie litery rozlozone na dwa znaki (NFD)', [
+    ['w środę ćwiczyć'.normalize('NFD'), 'Ćwiczyć | 2026-12-30'],
+    ['w środku ćwiczyć'.normalize('NFD'), 'W środku ćwiczyć | 2026-12-26'],
+  ]);
+  przypadki('odstep w dniach i tygodniach, cyfra i slowo', [
+    ['za 3 dni x', 'X | 2026-12-29'],
+    ['za trzy dni x', 'X | 2026-12-29'],
+    ['za dzień x', 'X | 2026-12-27'],
+    ['za jeden dzień x', 'X | 2026-12-27'],
+    ['za tydzień x', 'X | 2027-01-02'],
+    ['za 2 tygodnie x', 'X | 2027-01-09'],
+    ['za pięć tygodni x', 'X | 2027-01-30'],
+    ['za dwadzieścia jeden dni x', 'X | 2027-01-16'],
+    ['za 0 dni x', 'Za 0 dni x | 2026-12-26'],
+    ['za 9999 dni x', 'Za 9999 dni x | 2026-12-26'],
+    ['za dni kilka x', 'Za dni kilka x | 2026-12-26'],
+    ['za dwie godziny x', 'Za dwie godziny x | 2026-12-26'],
+    ['za oknem posprzątać', 'Za oknem posprzątać | 2026-12-26'],
+  ]);
+  przypadki('dzien miesiaca: dzisiejszy zostaje, miniony wypada za rok', [
+    ['26 grudnia x', 'X | 2026-12-26'],
+    ['25 grudnia x', 'X | 2027-12-25'],
+    ['31 grudnia x', 'X | 2026-12-31'],
+    ['piątego stycznia x', 'X | 2027-01-05'],
+    ['piąty stycznia x', 'X | 2027-01-05'],
+    ['trzydziestego pierwszego stycznia x', 'X | 2027-01-31'],
+    ['dwudziesty drugi lipca x', 'X | 2027-07-22'],
+    ['5. stycznia x', 'X | 2027-01-05'],
+    ['1 października o 9 x', 'X | 2027-10-01T09:00'],
+  ]);
+  przypadki('dzien, ktorego nie ma: 29 lutego czeka na rok przestepny, 31 lutego nie jest data', [
+    ['29 lutego x', 'X | 2028-02-29'],
+    ['31 lutego x', '31 lutego x | 2026-12-26'],
+    ['31 kwietnia x', '31 kwietnia x | 2026-12-26'],
+    ['0 maja x', '0 maja x | 2026-12-26'],
+    ['32 maja x', '32 maja x | 2026-12-26'],
+  ]);
+  przypadki('przelom roku i zmiana czasu nie przesuwaja dnia', [['jutro x', 'X | 2027-01-01'], ['1 stycznia x', 'X | 2027-01-01'], ['w piątek x', 'X | 2027-01-01']], '2026-12-31');
+  przypadki('29 lutego w roku przestepnym', [['29 lutego x', 'X | 2028-02-29'], ['jutro x', 'X | 2028-02-29']], '2028-02-28');
+  przypadki('dzien zmiany czasu', [['jutro x', 'X | 2027-03-29'], ['za tydzień x', 'X | 2027-04-04']], '2027-03-28');
+  przypadki('godzina zaraz po terminie, cyfra i slowo', [
+    ['jutro o 17 x', 'X | 2026-12-27T17:00'],
+    ['jutro, o 7:05, x', 'X | 2026-12-27T07:05'],
+    ['jutro o 17.30 x', 'X | 2026-12-27T17:30'],
+    ['jutro o 0:00 x', 'X | 2026-12-27T00:00'],
+    ['jutro o siedemnastej x', 'X | 2026-12-27T17:00'],
+    ['w środę o siedemnastej trzydzieści dentysta', 'Dentysta | 2026-12-30T17:30'],
+    ['jutro o dwudziestej pierwszej czterdzieści pięć x', 'X | 2026-12-27T21:45'],
+    ['jutro o ósmej zero pięć x', 'X | 2026-12-27T08:05'],
+    ['jutro o siódmej pięć pompek', 'Pięć pompek | 2026-12-27T07:00'],
+    ['jutro o 17', 'Jutro o 17 | 2026-12-27T17:00'],
+  ]);
+  przypadki('co nie jest godzina albo stoi gdzie indziej, zostaje w nazwie', [
+    ['jutro o 25 x', 'O 25 x | 2026-12-27'],
+    ['jutro o 17:60 x', 'O 17:60 x | 2026-12-27'],
+    ['jutro o dwudziestej piątej x', 'O dwudziestej piątej x | 2026-12-27'],
+    ['jutro o pracy pomyśleć', 'O pracy pomyśleć | 2026-12-27'],
+    ['jutro dentysta o 17', 'Dentysta o 17 | 2026-12-27'],
+    ['o 17 dentysta', 'O 17 dentysta | 2026-12-26'],
+    ['dentysta jutro', 'Dentysta jutro | 2026-12-26'],
+    ['jutrzejszy obiad', 'Jutrzejszy obiad | 2026-12-26'],
+    ['constructor', 'Constructor | 2026-12-26'],
+  ]);
+  sprawdzListe('nic do zapisania: pusty, same spacje, sama kropka', ['', ' \n\t ', ' . '].map((x) => rozpoznajTermin(x, SOBOTA)), [null, null, null]);
+
+  sprawdzListe(
+    'potwierdzenie: dzis, jutro, dzien z data, godzina, rok tylko gdy inny',
+    ['pranie', 'jutro nadać paczkę', 'w środę o 17:30 dentysta', 'za tydzień x', '29 lutego o 8 x', 'dziś o 9 x'].map((x) => potwierdzenie(rozpoznajTermin(x, SOBOTA), SOBOTA)),
+    ['Pranie, dziś', 'Nadać paczkę, jutro', 'Dentysta, środa 30.12, 17:30', 'X, sobota 2.01.2027', 'X, wtorek 29.02.2028, 08:00', 'X, dziś, 09:00']
+  );
+
+  // --- trasa ---
+  const wzor = (await zapytaj('POST', '/api/zadania')).tresc;
+  const szybkie = await zapytaj('POST', '/api/zadania/szybkie', { tekst: 'jutro o 17:30 nadać paczkę' });
+  const z = szybkie.tresc;
+  sprawdz('szybkie zadanie odpowiada 201', szybkie.status === 201, JSON.stringify(z));
+  sprawdzListe('nazwa, termin, trudnosc i czas zapisane od razu',
+    [z.nazwa, z.termin, z.trudnosc, z.czas_trwania_godziny, z.xp_brakuje_danych, z.potwierdzenie],
+    ['Nadać paczkę', `${dzienISO(1)}T17:30`, 1, 0.5, false, 'Nadać paczkę, jutro, 17:30']);
+  sprawdzListe('odpowiedz ma te same pola co POST /api/zadania i potwierdzenie', Object.keys(z), [...Object.keys(wzor), 'potwierdzenie']);
+  sprawdzListe('reszta pol jak w zwyklym nowym zadaniu',
+    ['stan', 'priorytet', 'obszar', 'projekt_id', 'start_zadania', 'czas_zakonczenia'].map((p) => z[p]),
+    ['stan', 'priorytet', 'obszar', 'projekt_id', 'start_zadania', 'czas_zakonczenia'].map((p) => wzor[p]));
+  const lista = (await zapytaj('GET', '/api/zadania')).tresc;
+  const { potwierdzenie: _, ...bezPotwierdzenia } = z;
+  sprawdz('w bazie jest dokladnie to, co w odpowiedzi', JSON.stringify(lista.find((x) => x.id === z.id)) === JSON.stringify(bezPotwierdzenia));
+
+  const bezTerminu = (await zapytaj('POST', '/api/zadania/szybkie', { tekst: 'kupić mleko' })).tresc;
+  sprawdz('bez terminu: ten sam dzien co termin domyslny', bezTerminu.termin === wzor.termin && bezTerminu.termin === DZIS, bezTerminu.termin);
+
+  const przed = (await zapytaj('GET', '/api/zadania')).tresc.length;
+  const zle = [];
+  for (const cialo of [undefined, {}, { tekst: '' }, { tekst: '  ' }, { tekst: '.' }, { tekst: null }, { tekst: 5 }, { tekst: ['jutro'] }, []]) {
+    zle.push((await zapytaj('POST', '/api/zadania/szybkie', cialo)).status);
+  }
+  sprawdzListe('pusty tekst, brak pola i zly typ -> 400', zle, zle.map(() => 400));
+  sprawdz('odrzucone zadania nie zostawiaja wpisu', (await zapytaj('GET', '/api/zadania')).tresc.length === przed);
+
+  sprawdzListe('stare POST bez zmian: nazwa, termin, brak trudnosci i czasu',
+    [wzor.nazwa, wzor.termin, wzor.trudnosc, wzor.czas_trwania_godziny], ['Nowe zadanie', DZIS, null, null]);
+
+  for (const id of [wzor.id, z.id, bezTerminu.id]) await zapytaj('DELETE', `/api/zadania/${id}`);
+}
+
 async function testujDuplikowanie() {
   sekcja('DUPLIKOWANIE ZADANIA');
 
@@ -4966,6 +5118,7 @@ async function main() {
     await testujOknaIKomunikaty();
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();
+    await testujSzybkieZadania();
     await testujDomyslneOgraniczenie(reguly);
     await testujParserDat();
     await testujQuestLog();

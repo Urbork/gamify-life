@@ -131,6 +131,29 @@ Kopię robi **serwer** jednym zapytaniem (`POST /api/zadania/:id/duplikuj`,
 powyżej jest wymuszona po stronie bazy i nie ma momentu, w którym w tabeli siedzi
 rekord w połowie przepisany.
 
+### Szybkie zadanie z telefonu
+
+`POST /api/zadania/szybkie` z treścią `{"tekst": "jutro nadać paczkę"}` tworzy zadanie jednym
+zapytaniem: nazwa **Nadać paczkę**, termin jutro, trudność 1 i 0,5 godziny (żeby liczyło się do
+XP). Odpowiada **201** tym samym co `POST /api/zadania` i dodatkowo polem `potwierdzenie`, np.
+„Dentysta, środa 30.12, 17:30”. Pusty tekst albo brak pola `tekst` to **400**, bez wpisu w bazie.
+
+Termin jest rozpoznawany **tylko na początku** tekstu:
+
+| Początek | Termin |
+| --- | --- |
+| `dziś`, `dzisiaj`, `jutro`, `pojutrze` | ten dzień |
+| `w środę`, `we wtorek` | najbliższy taki dzień **po** dzisiejszym |
+| `za 3 dni`, `za tydzień`, `za dwa tygodnie` | tyle dni od dzisiaj |
+| `5 stycznia`, `piątego stycznia` | najbliższy taki dzień, miniony wypada w następnym roku |
+
+Zaraz po terminie może stać godzina: `o 17`, `o 17:30`, `o siedemnastej trzydzieści`. Godziny
+są w układzie 24-godzinnym: `o piątej` to 5:00, a słowa „rano” i „wieczorem” zostają w nazwie.
+
+Rozpoznany termin znika z nazwy. Wszystko inne w niej zostaje, także termin w środku zdania
+(„kupić bilety na piątek”), nieistniejąca data („31 lutego”) i godzina („o 25”). Bez terminu
+zadanie jest na dziś, bez godziny. Reguły: [lib/termin-z-tekstu.js](lib/termin-z-tekstu.js).
+
 ### Priorytet
 
 Liczba 0–4 z etykietą słowną: 0 = Brak, 1 = Niski, 2 = Średni, 3 = Wysoki, 4 = Pilne.
@@ -1218,6 +1241,7 @@ db/index.js                  połączenie z SQLite (data/baza.db)
 db/migracje.js               wersjonowane migracje schematu
 lib/csv-parser.js            parser CSV                  — do użycia w każdym module
 lib/daty.js                  parsowanie i normalizacja dat — j.w.
+lib/termin-z-tekstu.js       termin z początku podyktowanego zdania — szybkie zadanie
 lib/import.js                silnik importu (generyczny)  — j.w.
 lib/nagrody.js               silnik XP, poziomów i waluty (czyste funkcje)
 config/mapowanie-quest-log.js profil importu "Success Plan" (projekty + zadania)
@@ -1267,6 +1291,7 @@ podając własny `config/mapowanie-*.js`.
 | -------- | ------------------- | ---------------------------------------- |
 | `GET`    | `/api/zadania`      | lista wszystkich zadań                   |
 | `POST`   | `/api/zadania`      | tworzy rekord z wartościami domyślnymi, zwraca gotowy wiersz |
+| `POST`   | `/api/zadania/szybkie` | tworzy zadanie z jednego zdania `{"tekst": "…"}`, zob. [Szybkie zadanie](#szybkie-zadanie-z-telefonu) |
 | `PATCH`  | `/api/zadania/:id`  | aktualizuje wybrane pola                 |
 | `POST`   | `/api/zadania/:id/duplikuj` | tworzy kopię **bez** stanu i daty zakończenia |
 | `DELETE` | `/api/zadania/:id`  | usuwa zadanie                            |

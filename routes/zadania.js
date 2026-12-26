@@ -3,6 +3,7 @@
  *
  *   GET    /api/zadania       - wszystkie zadania
  *   POST   /api/zadania       - nowy rekord z wartosciami domyslnymi, zwraca gotowy wiersz
+ *   POST   /api/zadania/szybkie - zadanie z jednego zdania, termin z jego poczatku
  *   PATCH  /api/zadania/:id   - aktualizacja wybranych pol (edycja inline w tabeli)
  *   DELETE /api/zadania/:id   - usuniecie
  *
@@ -20,6 +21,7 @@ const { STANY, PRIORYTETY, STAN_ZAKONCZONY } = require('../config/slowniki');
 const nagrody = require('../lib/nagrody');
 // Normalizacja dat siedzi w lib/daty.js, bo korzysta z niej takze import z pliku.
 const { znormalizujZnacznikCzasu } = require('../lib/daty');
+const { rozpoznajTermin, potwierdzenie } = require('../lib/termin-z-tekstu');
 
 const router = express.Router();
 
@@ -199,6 +201,18 @@ const wstawNowe = db.prepare(`
   VALUES (?, strftime('%Y-%m-%d', 'now', 'localtime'))
 `);
 
+// Ten sam zegar i ta sama strefa co termin domyslny wyzej.
+const dzisiaj = db.prepare("SELECT strftime('%Y-%m-%d', 'now', 'localtime')").pluck();
+
+/*
+  Szybkie zadanie z telefonu. Trudnosc i czas sa wpisane z gory, bo bez nich zadanie
+  nie liczy sie do XP, a przy dyktowaniu nikt ich nie poda.
+*/
+const wstawSzybkie = db.prepare(`
+  INSERT INTO zadania (nazwa, termin, trudnosc, czas_trwania_godziny)
+  VALUES (@nazwa, @termin, 1, 0.5)
+`);
+
 /*
   Duplikat zadania.
 
@@ -282,6 +296,25 @@ router.post('/', (req, res) => {
   // Frontend po dodaniu zaznacza nazwe, wiec pierwsze wpisane znaki ja nadpisuja.
   const wynik = wstawNowe.run(NAZWA_DOMYSLNA);
   res.status(201).json(zXp(pobierzJedno.get(wynik.lastInsertRowid)));
+});
+
+/*
+  POST /api/zadania/szybkie {"tekst": "jutro nadac paczke"} -> 201 z nowym rekordem
+  i polem `potwierdzenie` ("Nadac paczke, jutro") do odczytania na telefonie.
+
+  Osobna trasa, a nie POST + PATCH: zadanie powstaje jednym zapytaniem, wiec przerwane
+  polaczenie nie zostawia pustego "Nowe zadanie". Reguly sa w lib/termin-z-tekstu.js.
+*/
+router.post('/szybkie', (req, res) => {
+  const tekst = req.body?.tekst;
+  if (typeof tekst !== 'string') throw blad(400, 'Field "tekst" must be text.');
+
+  const dzis = dzisiaj.get();
+  const zadanie = rozpoznajTermin(tekst, dzis);
+  if (!zadanie) throw blad(400, 'Field "tekst" cannot be empty.');
+
+  const wynik = wstawSzybkie.run(zadanie);
+  res.status(201).json({ ...zXp(pobierzJedno.get(wynik.lastInsertRowid)), potwierdzenie: potwierdzenie(zadanie, dzis) });
 });
 
 /*
