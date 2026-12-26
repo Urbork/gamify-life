@@ -179,7 +179,7 @@ w ikonie nagłówka, w dwóch poprawkach z ostatniego punktu i w rogach przycisk
 - [x] Smoke test — ponad 500 asercji, izolowana baza tymczasowa
 - [x] Czyste reguły w osobnych plikach, testowane bez przeglądarki
 - [x] Codzienna kopia zapasowa CSV z rotacją
-- [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a): konsekwencja (serie,
+- [x] Statystyki w **siedmiu zakładkach** (wybór zapamiętany w hashu URL-a, każda zmiana to krok w historii przeglądarki): konsekwencja (serie,
       pokrycie), rytm tygodnia, samopoczucie z trendem, współwystępowanie słów
       i nawyków, zadania (terminowość wg obszaru i priorytetu), postęp XP,
       porównania okien kroczących 7/30/365 dni

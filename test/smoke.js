@@ -2440,9 +2440,16 @@ async function testujPorownaniaOkresow(reguly) {
     JSON.stringify({ wpisow: okres.wpisow, dni: okres.dniWOkresie })
   );
   sprawdz(
-    'pokrycie to wpisy przez dni okresu',
+    'pokrycie to dni z wpisem przez dni okresu',
     Math.round(okres.pokrycie) === 43,
     String(okres.pokrycie)
+  );
+  // Baza dopuszcza kilka wpisow o tej samej dacie: dwa jednego dnia to nie 200%.
+  const podwojny = R.podsumujOkres([{ data: '2026-01-05' }, { data: '2026-01-05' }], '2026-01-05', '2026-01-05', OCENY);
+  sprawdzListe(
+    'dwa wpisy tego samego dnia to jeden dzien pokrycia, a liczba wpisow zostaje',
+    [podwojny.pokrycie, podwojny.dniZWpisem, podwojny.wpisow],
+    [100, 1, 2]
   );
   /*
     Srednia i wypelnienie musza isc w parze. Tu trzy wpisy, ale tylko dwa z ocena -
@@ -3624,6 +3631,109 @@ async function testujPrzebudowePoZapisie() {
       /przebudowaCzeka = false/.test(r) && f > 0 && /przebudujPoZapisie\(\)/.test(js.slice(f, js.indexOf('\n  });\n', f)))
     );
   }
+}
+
+/*
+  Zakladki statystyk: "wstecz" ma wracac do poprzedniej, a kazdy panel ma miec nazwe
+  i dawac sie wybrac klawiszem Tab. Kod zakladek uruchamiamy na atrapie historii
+  przegladarki: lista wpisow i biezace miejsce.
+*/
+async function testujZakladkiStatystyk() {
+  sekcja('ZAKLADKI STATYSTYK');
+
+  const js = kodPrzegladarki('statystyki.js');
+  const i = js.indexOf('  function zbudujZakladki(');
+  const kod = js.slice(i, js.indexOf('\n  }\n', i) + 4);
+
+  const element = () => {
+    const atrybuty = {};
+    return {
+      atrybuty,
+      dzieci: [],
+      sluchacze: {},
+      setAttribute: (n, w) => (atrybuty[n] = String(w)),
+      addEventListener(nazwa, f) {
+        this.sluchacze[nazwa] = f;
+      },
+      appendChild(e) {
+        this.dzieci.push(e);
+      },
+      focus() {},
+    };
+  };
+
+  const otworz = (hash) => {
+    const wpisy = [hash];
+    let miejsce = 0;
+    let poZmianie = () => {};
+    const location = {
+      get hash() {
+        return wpisy[miejsce];
+      },
+    };
+    const srodowisko = {
+      SEKCJE: ['a', 'b', 'c'].map((id) => ({ id, tytul: id.toUpperCase() })),
+      el: element,
+      location,
+      history: {
+        pushState: (stan, tytul, adres) => {
+          wpisy.splice(++miejsce, Infinity, adres);
+        },
+        replaceState: (stan, tytul, adres) => {
+          wpisy[miejsce] = adres;
+        },
+      },
+      window: { addEventListener: (nazwa, f) => nazwa === 'hashchange' && (poZmianie = f) },
+      requestAnimationFrame: () => {},
+      panele: new Map(['a', 'b', 'c'].map((id) => [id, element()])),
+    };
+    vm.createContext(srodowisko);
+    vm.runInContext(kod, srodowisko, { filename: 'statystyki.js' });
+    const nav = vm.runInContext('zbudujZakladki(panele)', srodowisko);
+    return {
+      nav,
+      panele: [...srodowisko.panele.values()],
+      widac: () => [...srodowisko.panele].filter(([, p]) => !p.hidden).map(([id]) => id).join(),
+      kliknij: (n) => nav.dzieci[n].sluchacze.click(),
+      klawisz: (key) => nav.sluchacze.keydown({ key, preventDefault() {} }),
+      idz: (o) => {
+        // Poza historie nie da sie wyjsc - przegladarka zostaje na skraju.
+        miejsce = Math.min(Math.max(miejsce + o, 0), wpisy.length - 1);
+        poZmianie();
+      },
+      wpisow: () => wpisy.length,
+    };
+  };
+
+  const z = otworz('');
+  const kroki = [z.widac()];
+  const krok = (f) => {
+    f();
+    kroki.push(`${z.widac()} ${z.wpisow()}`);
+  };
+  krok(() => z.kliknij(1));
+  krok(() => z.kliknij(1)); // ta sama zakladka - bez nowego wpisu
+  krok(() => z.klawisz('ArrowRight'));
+  krok(() => z.idz(-1));
+  krok(() => z.idz(-1)); // adres bez hasha, czyli pierwsza zakladka
+  krok(() => z.idz(2));
+  sprawdzListe('wstecz i dalej wracaja do poprzednich zakladek', kroki, ['a', 'b 2', 'b 2', 'c 3', 'b 3', 'a 3', 'c 3']);
+
+  sprawdzListe(
+    'zakladka z adresu, a nieznana i uszkodzona daja pierwsza',
+    ['#c', '#nie-ma', '#%'].map((hash) => otworz(hash).widac()),
+    ['c', 'a', 'a']
+  );
+
+  sprawdzListe(
+    'kazdy panel ma nazwe od swojej zakladki i lapie Tab',
+    z.panele.map((p, n) => [
+      p.atrybuty.role,
+      Boolean(z.nav.dzieci[n].id) && p.atrybuty['aria-labelledby'] === z.nav.dzieci[n].id,
+      p.tabIndex,
+    ]),
+    [0, 1, 2].map(() => ['tabpanel', true, 0])
+  );
 }
 
 /*
@@ -4963,6 +5073,7 @@ async function main() {
     await testujKolejnoscKolumnZadan(reguly);
     await testujKolejnoscKolumnProjektow(reguly);
     await testujPrzebudowePoZapisie();
+    await testujZakladkiStatystyk();
     await testujOknaIKomunikaty();
     await testujDatyCalodzienne(reguly);
     await testujDuplikowanie();

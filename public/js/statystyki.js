@@ -304,8 +304,10 @@
     natychmiastowe i nie przelicza niczego od nowa.
 
     WYBOR SIEDZI W HASHU URL-a. Dzieki temu odswiezenie strony wraca na te sama
-    zakladke, dziala przycisk "wstecz", a stare linki kotwicowe (#wplyw) nadal
-    prowadza tam, gdzie prowadzily.
+    zakladke, a stare linki kotwicowe (#wplyw) nadal prowadza tam, gdzie prowadzily.
+    Kazda zmiana zakladki to osobny wpis w historii (pushState, nie replaceState),
+    wiec "wstecz" wraca do poprzedniej zakladki. Nie przez location.hash = ...,
+    bo to przewija strone do sekcji.
 
     Klawiatura: strzalki w bok, Home i End - tak jak w kazdym innym tablist.
   */
@@ -316,7 +318,14 @@
 
     const przyciski = new Map();
 
-    function pokaz(id, zapiszWHashu) {
+    /** Zakladka z adresu. Bez hasha, z nieznanym albo uszkodzonym - pierwsza. */
+    function zAdresu() {
+      const hash = location.hash.slice(1);
+      const s = SEKCJE.find((x) => x.id === hash);
+      return s ? s.id : SEKCJE[0].id;
+    }
+
+    function pokaz(id, zapiszWHistorii) {
       for (const s of SEKCJE) {
         const wybrana = s.id === id;
         const przycisk = przyciski.get(s.id);
@@ -325,7 +334,8 @@
         przycisk.tabIndex = wybrana ? 0 : -1;
         panele.get(s.id).hidden = !wybrana;
       }
-      if (zapiszWHashu) history.replaceState(null, '', '#' + id);
+      // Klikniecie zakladki, ktora juz widac, nie doklada pustego kroku "wstecz".
+      if (zapiszWHistorii && zAdresu() !== id) history.pushState(null, '', '#' + id);
       // Po zbudowaniu strony - przy pierwszym wywolaniu pasek nie jest jeszcze w dokumencie.
       requestAnimationFrame(() => pokazZakladke(przyciski.get(id)));
     }
@@ -347,11 +357,21 @@
     SEKCJE.forEach((s) => {
       const przycisk = el('button', 'zakladka', s.tytul);
       przycisk.type = 'button';
+      przycisk.id = `zakladka-${s.id}`;
       przycisk.setAttribute('role', 'tab');
       przycisk.setAttribute('aria-controls', s.id);
       przycisk.addEventListener('click', () => pokaz(s.id, true));
       przyciski.set(s.id, przycisk);
       nav.appendChild(przycisk);
+
+      /*
+        Panel bierze nazwe od swojej zakladki i sam lapie Tab: w wiekszosci sekcji
+        jest tylko tekst i tabele, wiec bez tego klawiatura przeskakiwalaby cala tresc.
+      */
+      const panel = panele.get(s.id);
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', przycisk.id);
+      panel.tabIndex = 0;
     });
 
     nav.addEventListener('keydown', (e) => {
@@ -370,16 +390,10 @@
       przyciski.get(kolejnosc[cel]).focus();
     });
 
-    /* Hash moze wskazywac na sekcje, ktorej nie ma - wtedy pierwsza. */
-    const zHasha = decodeURIComponent(location.hash.slice(1));
-    const startowa = SEKCJE.some((s) => s.id === zHasha) ? zHasha : SEKCJE[0].id;
-    pokaz(startowa, false);
+    pokaz(zAdresu(), false);
 
-    // Wstecz/dalej w przegladarce ma przelaczac zakladki, a nie nic nie robic.
-    window.addEventListener('hashchange', () => {
-      const id = decodeURIComponent(location.hash.slice(1));
-      if (SEKCJE.some((s) => s.id === id)) pokaz(id, false);
-    });
+    // Wstecz/dalej (i reczna zmiana adresu) przelacza zakladke, ale nie dopisuje historii.
+    window.addEventListener('hashchange', () => pokaz(zAdresu(), false));
 
     return nav;
   }
@@ -688,6 +702,11 @@
   const OKNA_POROWNANIA = [7, 30, 365];
   const OCENY_POROWNANIA = ['jakosc_snu', 'stres', 'nastroj', 'intencjonalnosc'];
 
+  /** Liczba wpisow obok pokrycia - tylko gdy rozni sie od liczby dni (kilka wpisow jednego dnia). */
+  function wpisowOsobno(okres) {
+    return okres.wpisow === okres.dniZWpisem ? '' : `, ${okres.wpisow} entries`;
+  }
+
   const NAZWY_OKIEN = { 7: 'Last 7 days', 30: 'Last 30 days', 365: 'Last 365 days' };
 
   /*
@@ -768,8 +787,8 @@
         el(
           'p',
           'podstawa',
-          `${b.od} → ${b.do}: ${b.wpisow}/${b.dniWOkresie} days (${procent(b.pokrycie)}) · ` +
-            `previous: ${p.wpisow}/${p.dniWOkresie} (${procent(p.pokrycie)})` +
+          `${b.od} → ${b.do}: ${b.dniZWpisem}/${b.dniWOkresie} days (${procent(b.pokrycie)})${wpisowOsobno(b)} · ` +
+            `previous: ${p.dniZWpisem}/${p.dniWOkresie} (${procent(p.pokrycie)})${wpisowOsobno(p)}` +
             (okno.tlo ? ` · rest of history: ${okno.tlo.wpisow} entries` : '')
         )
       );
@@ -843,7 +862,6 @@
         placimy raz - tak samo jak przed podzialem na zakladki.
       */
       const panele = new Map(SEKCJE.map((s) => [s.id, budowniczowie[s.id]()]));
-      for (const panel of panele.values()) panel.setAttribute('role', 'tabpanel');
 
       elTresc.replaceChildren(zbudujZakladki(panele), ...panele.values());
 

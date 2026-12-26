@@ -540,13 +540,16 @@ const regulyStatystyk = (() => {
   function podsumujOkres(wpisy, od, do_, oceny) {
     const wOkresie = wpisy.filter((w) => wypelnione(w.data) && w.data >= od && w.data <= do_);
     const dni = numerDniaISO(do_) - numerDniaISO(od) + 1;
+    // Jeden dzien moze miec kilka wpisow, wiec pokrycie liczy DNI - inaczej przekracza 100%.
+    const dniZWpisem = pokrycie(wOkresie).dniZWpisem;
 
     const wynik = {
       od,
       do: do_,
       dniWOkresie: dni,
       wpisow: wOkresie.length,
-      pokrycie: dni > 0 ? (100 * wOkresie.length) / dni : null,
+      dniZWpisem,
+      pokrycie: dni > 0 ? (100 * dniZWpisem) / dni : null,
       /*
         Flaga siedzi PRZY OKRESIE, a nie tylko przy porownaniu. Okres rozciagniety
         przez 5 wrzesnia usrednia oceny z dwoch kalibracji naraz - jego wlasna
