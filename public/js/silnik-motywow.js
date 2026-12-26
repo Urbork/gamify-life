@@ -162,8 +162,8 @@ const silnikMotywow = (() => {
   };
 
   /** Zakladki, ktorym motyw moze zmienic nazwe - te same klucze co data-zakladka w menu. */
-  const ZAKLADKI = ['tasks', 'journal', 'stats', 'projects', 'character'];
-  const MAKS_ETYKIETA = 11; // tyle miesci sie w 1/5 dolnego paska na telefonie
+  const ZAKLADKI = ['today', 'tasks', 'journal', 'stats', 'projects', 'character'];
+  const MAKS_ETYKIETA = 11; // dluzsze niz kolumna dolnego paska konczy wielokropek (style.css)
   const MAKS_NAZWA = 24;
   const MAKS_PROMIEN = 24;
 
@@ -619,7 +619,7 @@ const silnikMotywow = (() => {
       shadow: 'hard',
       pattern: 'grid',
       icons: 'emoji',
-      labels: { tasks: 'Missions', projects: 'Worlds', stats: 'Scores', character: 'Player 1' },
+      labels: { today: 'Start', tasks: 'Missions', projects: 'Worlds', stats: 'Scores', character: 'Player 1' },
     },
     { id: 'sorbet', name: 'Sorbet', background: '#fdf0ef', accent: '#0f8b8d', font: 'rounded', radius: 22 },
     {

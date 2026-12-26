@@ -15,7 +15,7 @@ const polaZadan = (() => {
   /*
     Komorki wiersza w kolejnosci kolumn tabeli (bez kolumny akcji na koncu).
 
-    `etykieta` MUSI sie zgadzac z naglowkami w public/index.html - kolejnosc
+    `etykieta` MUSI sie zgadzac z naglowkami w public/zadania.html - kolejnosc
     i tekst pilnuje smoke test. Karta bierze podpisy stad, a nie z HTML-a.
 
     `typ` wybiera budowniczego komorki w zadania.js:

@@ -133,7 +133,7 @@ function atrapaPrzegladarki({ pamiec = {}, ciemny = false, bezPamieci = false, z
   };
   const h1 = { textContent: 'z HTML' };
   const paski = [{ content: '' }, { content: '' }];
-  const menu = ['tasks', 'journal', 'stats', 'projects', 'character'].map((klucz) => {
+  const menu = ['today', 'tasks', 'journal', 'stats', 'projects', 'character'].map((klucz) => {
     const podpis = { textContent: `z HTML ${klucz}`, firstChild: {} };
     return {
       dataset: { zakladka: klucz },
@@ -196,6 +196,7 @@ function zaladujReguly() {
     'pola-dziennika.js',
     'pola-zadan.js',
     'pola-projektow.js',
+    'reguly-dzis.js',
   ]) {
     vm.runInContext(kodPrzegladarki(plik), sandbox, { filename: plik });
   }
@@ -207,7 +208,7 @@ function zaladujReguly() {
     wykonanym w tym samym kontekscie.
   */
   return vm.runInContext(
-    '({ silnikMotywow, motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan, polaProjektow })',
+    '({ silnikMotywow, motyw, filtrDat, regulyZadan, regulyDziennika, regulyStatystyk, polaDziennika, polaZadan, polaProjektow, regulyDzis })',
     sandbox
   );
 }
@@ -1829,13 +1830,13 @@ async function testujMotywy(reguly) {
   sprawdzListe(
     'nazwy zakladek z motywu sa w menu, w naglowku i w tytule',
     [n.podpisy().join(), n.h1.textContent, n.sandbox.document.title],
-    ['Quests,Chronicle,Records,Campaigns,Hero', 'Chronicle', 'Chronicle']
+    ['z HTML today,Quests,Chronicle,Records,Campaigns,Hero', 'Chronicle', 'Chronicle']
   );
   n.motyw.ustaw({ dzien: 'jasny' });
   sprawdzListe(
     'bez motywu wracaja nazwy z HTML-a',
     [n.podpisy().join(), n.h1.textContent],
-    ['z HTML tasks,z HTML journal,z HTML stats,z HTML projects,z HTML character', 'z HTML journal']
+    ['z HTML today,z HTML tasks,z HTML journal,z HTML stats,z HTML projects,z HTML character', 'z HTML journal']
   );
 
   // --- 5. strony: skrypty w <head>, naglowek = nazwa zakladki, klucze zakladek ----------------
@@ -2194,7 +2195,7 @@ async function testujUkladTelefonu() {
   const opisMenu = (m) => (m || []).map((p) => `${p.adres}|${p.ikona}|${p.podpis}`);
 
   /*
-    WYJATEK: strona Appearance. Menu to piec sekcji i na telefonie dokladnie piec kolumn
+    WYJATEK: strona Appearance. Menu to szesc sekcji i na telefonie dokladnie szesc kolumn
     paska, wiec do wygladu prowadzi osobna ikona obok niego - na kazdej stronie taka sama.
   */
   const POZA_MENU = 'wyglad.html';
@@ -2785,7 +2786,7 @@ async function testujKolumneXp(reguly) {
     zadnego sygnalu, po prostu sortowanie nie dziala. Wlasnie taka pulapka powstala
     przy dodawaniu kolumny XP.
   */
-  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'zadania.html'), 'utf8');
   const thead = html.slice(html.indexOf('<thead'), html.indexOf('</thead>'));
   const klikalne = [...thead.matchAll(/data-kolumna="([^"]+)"/g)].map((m) => m[1]);
 
@@ -3341,9 +3342,150 @@ async function testujKarteDnia(reguly) {
 }
 
 /*
+  Ekran Today: reguly z reguly-dzis.js i zgodnosc strony z nimi.
+
+  Daty sa stale, bo kazda funkcja dostaje "dzisiaj" jako argument - wynik nie zalezy
+  od dnia uruchomienia testu.
+*/
+async function testujDzis(reguly) {
+  sekcja('EKRAN TODAY');
+
+  const { regulyDzis: r, polaDziennika: p, regulyStatystyk, filtrDat } = reguly;
+  const DZ = '2026-12-26';
+  const przed = (n) => filtrDat.dataPlusDni(DZ, -n);
+
+  // --- pytania dnia ---
+  sprawdzListe(
+    'pytania dnia to dokladnie pola refleksyjne, kazde raz',
+    r.PYTANIA.map((x) => x.pole).sort(),
+    [...regulyStatystyk.POLA_REFLEKSYJNE].sort()
+  );
+  sprawdz('przez szesc kolejnych dni kazde pytanie pada raz',
+    new Set([0, 1, 2, 3, 4, 5].map((n) => r.pytanieDnia(przed(n), null))).size === 6);
+  const domyslne = r.pytanieDnia(DZ, null);
+  const inne = (domyslne + 2) % 6;
+  sprawdzListe(
+    'pytanie z odpowiedzia ma pierwszenstwo przed pustym, a pytanie dnia przed pozostalymi',
+    [
+      r.pytanieDnia(DZ, {}),
+      r.pytanieDnia(DZ, { [r.PYTANIA[inne].pole]: 'x' }),
+      r.pytanieDnia(DZ, { [r.PYTANIA[inne].pole]: 'x', [r.PYTANIA[domyslne].pole]: 'y' }),
+    ],
+    [domyslne, inne, domyslne]
+  );
+
+  // --- wypelnienie ---
+  const pelny = Object.fromEntries(p.PODSTAWOWE.map((x) => [x, 'x']));
+  sprawdzListe(
+    'licznik pol: brak wpisu, spokoj 0 to wartosc, pusty tekst to brak, komplet',
+    [null, { stres: 0, nawyki: ' ' }, pelny].map(r.ileWypelnionych),
+    [0, 1, 7]
+  );
+  sprawdzListe(
+    'pusty wpis: sama data, id i XP to nie tresc; kazde inne pole tak',
+    [r.maTresc({ id: 1, data: DZ, xp: 1, nastroj: null, obiad: '' }), ...p.KOLUMNY.filter((k) => k.pole !== 'data').map((k) => r.maTresc({ [k.pole]: 0 }))],
+    [false, ...p.KOLUMNY.slice(1).map(() => true)]
+  );
+
+  // --- szlak ---
+  const szlak = (...dniTemu) => {
+    const maja = new Set(dniTemu.map(przed));
+    const { dni, odPowrotu } = r.dniSzlaku((d) => maja.has(d), DZ);
+    return `${dni[0]}..${dni[6]} ${dni.length} ${odPowrotu}`;
+  };
+  const tydzien = `${przed(6)}..${DZ} 7 false`;
+  sprawdzListe(
+    'szlak: zwykly tydzien, a po przerwie 3 dni od dnia powrotu w przod',
+    [
+      szlak(1, 2, 3, 4, 5, 6, 7),
+      szlak(1, 4, 7), // dwa dni wolne pod rzad to jeszcze nie przerwa
+      szlak(1, 2, 6, 7), // przerwa 3-5: powrot dwa dni temu
+      szlak(5, 6, 7), // przerwa trwa do dzisiaj: powrot dzisiaj
+      szlak(), // nowy dziennik
+      szlak(1, 2, 3, 4, 5, 6, 10), // przerwa dawniej niz tydzien temu
+    ],
+    [tydzien, tydzien, `${przed(2)}..${przed(-4)} 7 true`, `${DZ}..${przed(-6)} 7 true`, `${DZ}..${przed(-6)} 7 true`, tydzien]
+  );
+  sprawdzListe('kamien: co 50 do 500, potem co 100', [0, 49, 50, 499, 500, 899, 900].map(r.nastepnyKamien), [50, 50, 100, 500, 600, 900, 1000]);
+  sprawdzListe(
+    'dlugosc przerwy: wczoraj, trzy dni temu, dzisiejszy wpis sie nie liczy, pusty dziennik',
+    [[przed(1)], [przed(4), przed(30)], [przed(4), DZ], []].map((d) => r.dlugoscPrzerwy(d, DZ)),
+    [0, 3, 3, 0]
+  );
+
+  // --- podpowiedzi ---
+  const wpisyPobudki = ['06:30', '06:30', '07:00', '07:00', '07:00', '06:45', '08:00', '09:00', '09:00'].map((pobudka, i) => ({
+    id: i + 1,
+    data: przed(20 - i),
+    pobudka,
+  }));
+  sprawdzListe('podpowiedzi: cztery najczestsze, rosnaco, przy remisie nowsza', r.podpowiedzi(wpisyPobudki, 'pobudka', DZ), ['06:30', '07:00', '08:00', '09:00']);
+  sprawdzListe('wybrana spoza podpowiedzi zajmuje miejsce najrzadszej', r.podpowiedzi(wpisyPobudki, 'pobudka', DZ, '05:00'), ['05:00', '06:30', '07:00', '09:00']);
+  sprawdzListe('podpowiedzi nie patrza na dany dzien ani na pozniejsze', r.podpowiedzi(wpisyPobudki, 'pobudka', przed(18)), ['06:30']);
+  sprawdzListe('podpowiedzi patrza na 30 ostatnich wpisow',
+    r.podpowiedzi(Array.from({ length: 60 }, (_, i) => ({ id: i, data: przed(60 - i), godziny_snu: i < 30 ? 5 : 8 })), 'godziny_snu', DZ), [8]);
+  sprawdzListe('liczby rosna jak liczby, nie jak tekst',
+    r.podpowiedzi([10, 9, 7.5].map((godziny_snu, i) => ({ id: i, data: przed(i + 1), godziny_snu })), 'godziny_snu', DZ), [7.5, 9, 10]);
+  sprawdzListe(
+    'nawyki od najczestszych, remisy i nieuzywane alfabetycznie, bez zgubienia zadnego',
+    r.kolejnoscNawykow(['A', 'B', 'C', 'D'], [{ id: 1, data: przed(1), nawyki: 'C, D' }, { id: 2, data: przed(2), nawyki: 'D, spoza' }], DZ),
+    ['D', 'C', 'A', 'B']
+  );
+
+  // --- zadania ---
+  const zad = (id, dniDoTerminu, reszta = {}) => ({ id, stan: 'Plan', priorytet: 2, termin: dniDoTerminu === null ? null : przed(-dniDoTerminu), ...reszta });
+  const lista = [
+    zad(1, 2), zad(2, 1), zad(3, 0), zad(4, 0, { priorytet: 4 }), zad(5, -14), zad(6, -15), zad(7, null),
+    zad(8, 0, { stan: 'Zrobione' }), zad(9, 0, { termin: `${DZ}T23:59` }),
+  ];
+  sprawdzListe('zadania: od 14 dni po terminie do jutra, bez zrobionych, pilniejsze pierwsze',
+    r.najblizszeZadania(lista, DZ, 'Zrobione', 9).map((x) => x.id), [5, 4, 3, 9, 2]);
+  sprawdz('zadan na ekranie jest najwyzej trzy', r.najblizszeZadania(lista, DZ, 'Zrobione').length === 3);
+
+  // --- rok temu i XP dnia ---
+  const lata = (wpisy) => {
+    const x = r.sprzedLat(wpisy, DZ);
+    return x && `${x.lata} ${x.wpis.id}`;
+  };
+  sprawdzListe(
+    'rok temu: najswiezszy rok z trescia, pusty wpis pominiety, brak - nic',
+    [
+      lata([{ id: 1, data: '2025-12-26', nastroj: 4 }, { id: 2, data: '2024-12-26', nastroj: 4 }]),
+      lata([{ id: 1, data: '2025-12-26' }, { id: 2, data: '2024-12-26', nastroj: 4 }]),
+      lata([{ id: 1, data: '2025-12-25', nastroj: 4 }, { id: 2, data: '2022-12-26', nastroj: 4 }]),
+    ],
+    ['1 1', '2 2', null]
+  );
+  sprawdz(
+    'XP dnia: wpis z dzisiaj i zadania skonczone dzisiaj, niezaleznie od godziny',
+    r.xpDnia(
+      [{ data: DZ, xp: 5 }, { data: przed(1), xp: 100 }],
+      [{ czas_zakonczenia: `${DZ}T09:00`, xp: 3 }, { czas_zakonczenia: DZ, xp: 2 }, { czas_zakonczenia: null, xp: 100 }],
+      DZ
+    ) === 10
+  );
+
+  // --- strona ---
+  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'index.html'), 'utf8');
+  const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
+  sprawdz('dzis.js jest ostatni, a reguly-dzis.js zaraz przed nim', skrypty.slice(-2).join() === 'reguly-dzis.js,dzis.js', skrypty.join());
+  const manifest = JSON.parse(fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'manifest.webmanifest'), 'utf8'));
+  sprawdz('ikona z ekranu telefonu otwiera Today (start_url sie nie zmienia)', manifest.start_url === '/index.html');
+  const js = kodPrzegladarki('dzis.js').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+  const oceny = [...js.matchAll(/\['jakosc_snu', 'stres', 'nastroj', 'intencjonalnosc'\]/g)].length;
+  const naKarcie = [...js.matchAll(/poleZPodpowiedzia\(d, '(\w+)'/g)].map((m) => m[1]);
+  sprawdzListe(
+    'karta dnia ma dokladnie siedem podstawowych pol, w kolejnosci dziennika',
+    [...naKarcie, ...(oceny === 2 ? ['jakosc_snu', 'stres', 'nastroj', 'intencjonalnosc'] : []), ...(/poleNawykow\(d\),/.test(js) ? ['nawyki'] : [])],
+    p.PODSTAWOWE
+  );
+  sprawdz('dzis.js nie wstawia tekstu jako HTML', !/insertAdjacentHTML|\.innerHTML\s*=(?!=)/.test(js));
+}
+
+/*
   Zadania: wiersz tabeli i karta na telefonie to TEN SAM <tr>, zbudowany z listy
   polaZadan.KOLUMNY. Pilnujemy trzech rzeczy:
-  - kolejnosc i podpisy z listy zgadzaja sie z naglowkami w index.html
+  - kolejnosc i podpisy z listy zgadzaja sie z naglowkami w zadania.html
     (karta bierze podpisy z listy, tabela z HTML-a - porownujemy pary pole=podpis,
     wiec zamiana dwoch pol miejscami tez oblewa, nie tylko zmiana liczby),
   - zadania.js buduje wiersz petla po tej liscie, a nie wlasna kopia kolumn,
@@ -3353,7 +3495,7 @@ async function testujKolejnoscKolumnZadan(reguly) {
   sekcja('ZADANIA: KOLEJNOSC KOLUMN KONTRA NAGLOWKI I KARTA');
 
   const { polaZadan: p } = reguly;
-  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(KATALOG_PROJEKTU, 'public', 'zadania.html'), 'utf8');
   const thead = html.slice(html.indexOf('<thead'), html.indexOf('</thead>'));
   // Filtr odsiewa sam znacznik <thead>, ktory tez zaczyna sie od "<th".
   const komorkiNaglowka = thead
@@ -3413,7 +3555,7 @@ async function testujKolejnoscKolumnZadan(reguly) {
 
   const skrypty = [...html.matchAll(/<script src="\/js\/([^"]+)"/g)].map((m) => m[1]);
   sprawdz(
-    'index.html laduje pola-zadan.js przed zadania.js',
+    'zadania.html laduje pola-zadan.js przed zadania.js',
     skrypty.includes('pola-zadan.js') && skrypty.indexOf('pola-zadan.js') < skrypty.indexOf('zadania.js'),
     skrypty.join(', ')
   );
@@ -3687,7 +3829,7 @@ async function testujOknaIKomunikaty() {
     const cialo = js.slice(i, js.indexOf('\n  }\n', i));
     if (!/okna\.komunikat\(tekst, typ\)/.test(cialo) || /setTimeout|textContent/.test(cialo)) wlasnyStatus.push(plik);
   }
-  sprawdz('szesc modulow ma pokazStatus()', pokazStatusow === 6, String(pokazStatusow));
+  sprawdz('siedem modulow ma pokazStatus()', pokazStatusow === 7, String(pokazStatusow));
   sprawdzListe('kazdy pokazStatus() tylko przekazuje do okna.komunikat()', wlasnyStatus, []);
 
   // --- 4. kolejnosc skryptow na stronach ------------------------------------------
@@ -3704,7 +3846,7 @@ async function testujOknaIKomunikaty() {
       if (iOkna < 0 || iOkna > i) zlaKolejnosc.push(`${strona}: ${s} przed okna.js`);
     });
   }
-  sprawdz('szesc stron laduje okna.js', stronyZOknami.length === 6, stronyZOknami.join(', '));
+  sprawdz('siedem stron laduje okna.js', stronyZOknami.length === 7, stronyZOknami.join(', '));
   sprawdzListe('okna.js stoi przed kazdym modulem, ktory go uzywa', zlaKolejnosc, []);
 
   // --- 5. skroty i panele milcza przy otwartym oknie ------------------------------
@@ -4960,6 +5102,7 @@ async function main() {
     await testujAtrybuty();
     await testujKolejnoscKolumnDziennika(reguly);
     await testujKarteDnia(reguly);
+    await testujDzis(reguly);
     await testujKolejnoscKolumnZadan(reguly);
     await testujKolejnoscKolumnProjektow(reguly);
     await testujPrzebudowePoZapisie();

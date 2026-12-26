@@ -66,7 +66,7 @@ app.use('/api/projekty', projektyRouter);
 app.use('/api', postacRouter);
 
 // --- Frontend -------------------------------------------------------------
-// Zwykle pliki statyczne, bez build stepu. Wejscie: public/index.html.
+// Zwykle pliki statyczne, bez build stepu. Wejscie: public/index.html (ekran Today).
 app.use(express.static(path.join(__dirname, 'public')));
 
 // --- Obsluga bledow -------------------------------------------------------

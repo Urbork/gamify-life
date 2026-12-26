@@ -46,6 +46,9 @@ Obok pojawią się pliki `baza.db-wal` i `baza.db-shm` (tryb WAL SQLite) — to 
 
 ## Jak korzystać
 
+Aplikacja otwiera się na ekranie [Today](#today--ekran-startowy). Lista zadań jest pod
+**/zadania.html**, pozostałe strony w menu. Poniżej: tabela zadań.
+
 - Wszystkie komórki edytuje się bezpośrednio w tabeli. Zapis następuje automatycznie
   po opuszczeniu pola (tekst) lub po zmianie wartości (lista, data) — nie ma przycisku „zapisz".
   W polu tekstowym `Enter` kończy edycję, `Esc` cofa zmianę.
@@ -325,7 +328,7 @@ asystenta AI: wystarczy dopisać, jaki motyw ma powstać, i wkleić odpowiedź.
 | `shadow` | `none`, `soft`, `hard` | `soft` |
 | `pattern` | wzór tła: `none`, `dots`, `grid`, `lines` | `none` |
 | `icons` | ikony zakładek: `line`, `emoji` | `line` |
-| `labels` | nazwy zakładek `tasks`, `journal`, `stats`, `projects`, `character`, do 11 znaków | nazwy z menu |
+| `labels` | nazwy zakładek `today`, `tasks`, `journal`, `stats`, `projects`, `character`, do 11 znaków (dłuższe niż kolumna paska na telefonie kończy wielokropek) | nazwy z menu |
 | `tokens` | pojedyncze kolory: `card`, `text`, `muted`, `border`, `good`, `warning`, `danger` | policzone |
 
 > `rounded` działa na iPhonie i w Safari na Macu. W innych przeglądarkach zostaje zwykły krój
@@ -640,6 +643,31 @@ nie mają.
 > Wszystkie profile importu obsługuje **jeden** router (`/api/import/:profil`), więc
 > kolejny profil dziedziczy poprawną pozycję automatycznie — nie ma drugiego miejsca,
 > w którym można ją pomylić.
+
+## Today — ekran startowy
+
+Strona **/index.html** (czyli także `/`). Zbiera w jednym miejscu to, co dotyczy dzisiejszego dnia:
+
+- **Poziom**, ile XP brakuje do następnego i ile przybyło dzisiaj.
+- **Siedem ostatnich dni.** Dotknięcie dnia otwiera go niżej na karcie. Do dwóch dni wolnych
+  w tygodniu widać „On track”. Po przerwie trzech dni lub dłuższej szlak zaczyna się od dnia
+  powrotu, bez rzędu pustych kółek.
+- **Karta dnia**: siedem najczęściej wypełnianych pól dziennika. Godzina pobudki i długość snu
+  podpowiadają cztery najczęstsze wartości z ostatnich 30 wpisów, „Other” otwiera zwykłe pole.
+  Nawyki stoją od najczęściej zaznaczanych. Ponowne dotknięcie czyści wybór.
+- **Pytanie dnia**: jedno z sześciu pól refleksyjnych, codziennie inne; „Another question” zmienia je na
+  następne. „All notes, words and meals” rozwija pozostałe pola dziennika.
+- **Due soon**: najwyżej trzy otwarte zadania z terminem od 14 dni temu do jutra. Kółko oznacza
+  zadanie jako zrobione z dzisiejszą datą zakończenia, drugie dotknięcie cofa.
+- **A year ago today**: wpis sprzed roku, dwóch albo trzech lat, jeśli jest.
+
+Zapis jest od razu, bez przycisku. **Done** tylko zwija wypełnioną kartę. Wpis powstaje dopiero
+przy pierwszej wartości, więc samo otwarcie strony nie zostawia pustych wpisów. Gdy zapis się
+nie uda, wartości zostają na ekranie, a u góry pojawia się „Try again”.
+
+Są to te same dane co na stronach Tasks i Journal: Today nie ma własnych tabel ani ścieżek API.
+Zadanie bez trudności albo czasu nie daje XP, tak samo jak w tabeli; te pola uzupełnia się na
+stronie zadań.
 
 ## Dziennik
 
@@ -1229,7 +1257,10 @@ routes/dziennik.js           REST API dla dziennika
 routes/nawyki.js             REST API słownika nawyków
 routes/postac.js             XP, poziom, waluta i zakupy
 routes/projekty.js           REST API projektów
-public/index.html            zadania — szkielet strony i nagłówki tabeli
+public/index.html            ekran startowy Today — szkielet strony
+public/zadania.html          zadania — szkielet strony i nagłówki tabeli
+public/js/dzis.js            ekran Today: karty, zapis, praca przy błędach sieci
+public/js/reguly-dzis.js     czyste reguły ekranu Today (szlak, podpowiedzi, wybór zadań)
 public/dziennik.html         dziennik — j.w.
 public/js/dziennik.js        render, sortowanie, edycja inline, eksport dziennika
 public/css/style.css         styl (palety klasyczne w zmiennych CSS, blok TELEFON)
@@ -1327,11 +1358,11 @@ od zwykłego skopiowania `baza.db` bez plików `-wal`/`-shm`.
    (`public/js/api.js` i `public/js/csv.js` są wspólne — nie pisz ich od nowa).
 
 **Dodać kolumnę do sortowania:** dopisz wpis do `KOLUMNY_SORTOWANIA` w
-`public/js/zadania.js` i `data-kolumna="klucz"` w nagłówku w `public/index.html`.
+`public/js/zadania.js` i `data-kolumna="klucz"` w nagłówku w `public/zadania.html`.
 Reszta (strzałka, przełączanie kierunku, grupy) zadziała sama.
 
 **Dodać nowy filtr:** dopisz pole do obiektu `filtry`, funkcję `pasujeXxx(z)` i jedną
 linijkę w `filtrowane()` oraz w `ileAktywnychFiltrow()`. Kontrolkę dorzuć do panelu
-w `index.html` i podepnij pod `zastosujFiltry()`. Reszta (licznik, znacznik aktywnych
+w `zadania.html` i podepnij pod `zastosujFiltry()`. Reszta (licznik, znacznik aktywnych
 filtrów, znikanie wierszy po edycji) zadziała sama, bo wszystko przechodzi przez
 `doWyswietlenia()`.

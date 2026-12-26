@@ -668,7 +668,7 @@
 
     /*
       KOLEJNOSC KOLUMN pochodzi z polaZadan.KOLUMNY i musi sie zgadzac z naglowkami
-      w public/index.html (pilnuje smoke test). Podpis pola idzie do data-etykieta:
+      w public/zadania.html (pilnuje smoke test). Podpis pola idzie do data-etykieta:
       na komputerze nic nie zmienia, na telefonie jest podpisem pola na karcie.
     */
     for (const k of polaZadan.KOLUMNY) {

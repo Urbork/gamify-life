@@ -14,9 +14,9 @@ frameworka, bez kroku budowania, bez zależności poza `express`, `better-sqlite
 Uruchomienie: `npm start` (albo `start.bat`), potem `http://localhost:3000`. Baza żyje
 w `data/baza.db` i przeżywa restart. Testy: `npm run test:smoke`.
 
-Pięć stron: **Zadania**, **Dziennik**, **Projekty**, **Statystyki**, **Postać**. Dane wchodzą
+Sześć stron: **Today** (start), **Zadania**, **Dziennik**, **Projekty**, **Statystyki**, **Postać**. Dane wchodzą
 ręcznie albo importem CSV z Notion; wychodzą eksportem CSV i codzienną kopią zapasową.
-Szósta strona, **Appearance**, służy tylko do wyboru motywu i nie jest w menu (ikona 🎨 w nagłówku).
+Siódma strona, **Appearance**, służy tylko do wyboru motywu i nie jest w menu (ikona 🎨 w nagłówku).
 
 ## Zrobione
 
@@ -157,6 +157,17 @@ Okienko: 358 px (16 px marginesu z każdej strony), przyciski 44 px wysokości p
 pole zmiany nazwy 16 px. Na komputerze (1280 px) 0 różnych pikseli na pięciu stronach;
 okienko ma 420 px i stoi na środku.
 
+### Ekran startowy Today
+- [x] Strona `index.html`: poziom, siedem ostatnich dni, karta dnia, pytanie dnia, zadania z bliskim
+      terminem, ten sam dzień rok temu. Zadania przeniesione na `zadania.html`
+- [x] Zwykły dzień do wypełnienia dotknięciami, bez klawiatury: podpowiedzi godziny i snu z własnych
+      wpisów, nawyki od najczęstszych
+- [x] Czyste reguły w `reguly-dzis.js` pod smoke testem; te same pola, słowniki i ścieżki API co
+      dziennik i zadania. Baza i API bez zmian
+- [x] Nieudany zapis niczego nie gubi: wartości czekają na ekranie, „Try again” je wysyła, a zgubiona
+      odpowiedź serwera nie tworzy drugiego wpisu
+- [ ] Menu ma na razie sześć pozycji. Docelowo Projekty wchodzą do Zadań i znowu będzie pięć
+
 ### Wygląd i motywy
 - [x] Osobny motyw na dzień i na noc, przełączane z ustawieniem urządzenia albo na stałe
 - [x] Dziesięć motywów: dwa klasyczne (wygląd sprzed 2.7.0, włączone na początku) i osiem nowych
@@ -192,6 +203,7 @@ było dużo.
 
 | Wersja | Co ją wyznacza |
 | --- | --- |
+| **2.8.0** | Ekran startowy Today pod adresem `/index.html`; lista zadań przeniesiona na `/zadania.html`, szósta pozycja w menu. Baza i API bez zmian, zadania i dziennik działają jak wcześniej — stąd MNIEJSZA |
 | **2.7.0** | Motywy do wyboru i własne: strona Appearance, osobny motyw na dzień i na noc, silnik liczący paletę z dwóch kolorów. Baza i API bez zmian. Domyślny wygląd zostaje klasyczny; przełącznik jasny/ciemny z nagłówka zastąpiła ikona 🎨, a wybór zrobiony wcześniej działa dalej — stąd MNIEJSZA |
 | **2.6.0** | Interfejs na telefonie, etap 5: własne okienka zamiast `confirm()`/`prompt()`, jeden wspólny komunikat w `#status`, dymki `title` na ekranie dotykowym. Baza i API bez zmian, na komputerze bez zmian poza samym okienkiem — stąd MNIEJSZA |
 | **2.5.0** | Interfejs na telefonie, etap 4: projekty jako karty, statystyki i postać w szerokości ekranu, komunikaty znikają same. Na komputerze zmienione tylko stany projektów (angielskie etykiety, szersza kolumna) i znikający komunikat w nagłówku Postaci i Statystyk. Baza i API bez zmian — stąd MNIEJSZA |
@@ -286,14 +298,16 @@ Zebrane z kodu i README — wybrane te, które najłatwiej cofnąć przez przypa
 | Kolor w stylach ma wartość w **trzech** miejscach: paleta jasna, ciemna, `zbudujPalete()` | `style.css`, `silnik-motywow.js` | Brak w jednym z nich mieszałby kolory dwóch motywów po cichu. Test porównuje komplety nazw |
 | Wzór tła przez `background-image`, nigdy w skrócie `background` | `style.css` | Wzór bywa z dwóch warstw, a skrót przyjmuje kolor tylko w ostatniej. Z kolorem na początku cała reguła przestaje działać i strona robi się biała (zdarzyło się w motywie Arcade) |
 | Klucz `gamify-life:motyw` z wartościami `jasny`/`ciemny` **zostaje bez zmian** | `public/js/motyw.js` | Sprzed motywów. Dzięki temu wcześniejszy wybór działa po aktualizacji i po jej cofnięciu. Nowe ustawienia mają osobny klucz |
-| Appearance **poza menu**, w nagłówku | `public/*.html` | Menu to pięć sekcji aplikacji i dokładnie pięć kolumn dolnego paska na telefonie. Szósta zwęziłaby każdą z nich dla strony otwieranej raz na jakiś czas |
+| Appearance **poza menu**, w nagłówku | `public/*.html` | Menu to sekcje aplikacji i tyle samo kolumn dolnego paska na telefonie (od 2.8.0 sześć). Kolejna zwęziłaby każdą z nich dla strony otwieranej raz na jakiś czas |
 | Zmiana trybu systemu sprawdzana też przy **powrocie do strony** | `public/js/motyw.js` | Silnik Safari potrafi pominąć zdarzenie, gdy strona niczego nie rysuje, a telefon przechodzi w tryb ciemny zwykle z aplikacją w tle |
 | Migracja 7 była rozstrzygalna **jednorazowo** | `db/migracje.js` | `T00:00` dało się zinterpretować tylko dlatego, że przed przełącznikiem zegara północy nie dało się ustawić celowo. Dziś to samo rozumowanie już nie działa |
 | **Interfejs na telefonie bez frameworka (2026-12-12)** | `public/` | Problemy na telefonie brały się z układu (szerokie tabele, czcionka 13–14 px, przyciski 22–25 px), nie z braku frameworka. React wymagałby przepisania ~4,7 tys. linii z opisanymi pułapkami, budowania w Dockerfile i przepisania 6 grup testów. Wybrane: etapy na obecnym kodzie |
 | Reguły telefonu **wyłącznie** w bloku `@media (max-width: 760px)` | `public/css/style.css` | Komputer ma zostać bez zmian — sprawdzane porównaniem zrzutów 1280 px. Reguła dla telefonu poza blokiem zmienia też widok na komputerze |
-| Szerokie tabele w opakowaniu `.przewijanie-poziome`, a nie przewijanie całej strony | `index.html`, `dziennik.html`, `projekty.html` | Gdy strona jest szersza niż ekran, przeglądarka telefonu poszerza cały obszar strony i przypięty dolny pasek wypada poza widok (zmierzone). Cena: nagłówek tabeli na telefonie nie przykleja się do góry ekranu |
+| Szerokie tabele w opakowaniu `.przewijanie-poziome`, a nie przewijanie całej strony | `zadania.html`, `dziennik.html`, `projekty.html` | Gdy strona jest szersza niż ekran, przeglądarka telefonu poszerza cały obszar strony i przypięty dolny pasek wypada poza widok (zmierzone). Cena: nagłówek tabeli na telefonie nie przykleja się do góry ekranu |
 | `!important` **tylko** przy czcionce pól w bloku telefonu | `public/css/style.css` | Starsze reguły ustawiają `font: inherit` w kontenerach 13 px i wygrywałyby specyficznością — iOS znów przybliżałby stronę |
-| Menu i blok `<head>` identyczne na wszystkich stronach, **pilnowane testem kolejności** | `public/*.html`, `test/smoke.js` | Sześć stron to sześć kopii bez szablonu. Test porównuje całe listy (adres, ikona, podpis), a nie liczbę pozycji — zamiana dwóch linków miejscami zachowuje liczbę |
+| Menu i blok `<head>` identyczne na wszystkich stronach, **pilnowane testem kolejności** | `public/*.html`, `test/smoke.js` | Siedem stron to siedem kopii bez szablonu. Test porównuje całe listy (adres, ikona, podpis), a nie liczbę pozycji — zamiana dwóch linków miejscami zachowuje liczbę |
+| Today mieszka pod **`/index.html`**, a zadania pod `/zadania.html` | `public/`, `manifest.webmanifest` | Ikona dodana do ekranu telefonu otwiera na stałe `/index.html` (adres zapisany przy dodaniu). Inny adres Today wymagałby usunięcia i ponownego dodania ikony |
+| Today tworzy wpis **przy pierwszej wartości** i usuwa tylko wpis, który sam utworzył | `public/js/dzis.js` | Wpis przy otwarciu strony dawałby puste dni i XP za samo zajrzenie. Usuwanie dowolnego pustego wpisu mogłoby skasować coś założonego w dzienniku |
 | Pola dziennika **tylko** w `public/js/pola-dziennika.js` | `pola-dziennika.js`, `dziennik.js`, `test/smoke.js` | Tabela, karta dnia i eksport CSV biorą listę stąd. Druga kopia w `dziennik.js` oznaczałaby dwa widoki, które mogą się rozjechać — test oblewa, gdy się pojawi, i porównuje podpisy z nagłówkami tabeli |
 | Karta i tabela zapisują przez **`zapiszPole()`**, odświeżają przez **`ustawWartoscPola()`** | `public/js/dziennik.js` | Osobna droga zapisu dla karty dawałaby rozjazd przy błędzie (cofnięte w jednym widoku, nie w drugim). Zapisy w kolejce: odpowiedzi PATCH wracające w innej kolejności nadpisywałyby nowszy stan starszym |
 | Karta dnia pokazuje **najnowszy** wpis dnia i wymienia pozostałe | `pola-dziennika.js` (`wpisDnia`) | `data` nie ma `UNIQUE` (patrz wyżej) — dzień może mieć kilka wpisów i żaden nie może zniknąć po cichu |

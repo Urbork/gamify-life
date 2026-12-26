@@ -270,7 +270,7 @@ const regulyZadan = (() => {
 
   /**
    * Definicje kolumn sortowania. Klucz odpowiada atrybutowi data-kolumna
-   * w naglowku tabeli (public/index.html).
+   * w naglowku tabeli (public/zadania.html).
    *
    * Zwracamy je z funkcji, bo czesc potrzebuje slownikow (kolejnosc stanow)
    * i biezacej daty (kolumna "Dni do terminu").

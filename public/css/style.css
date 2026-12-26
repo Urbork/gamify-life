@@ -243,7 +243,7 @@
 
 /*
   Odnosnik do strony Appearance w naglowku. Wyglada jak pozycja menu, ale stoi poza
-  <nav>: menu to piec sekcji aplikacji i na telefonie dokladnie piec kolumn.
+  <nav>: menu to szesc sekcji aplikacji i na telefonie dokladnie szesc kolumn.
 */
 .przycisk-wygladu {
   padding: 3px 8px;
@@ -1108,6 +1108,9 @@ td.komorka-wyboru:empty::before {
   wyciety maska z rysunku. Dzieki temu ikona bierze kolor biezacej zakladki.
   Rysunki sa w arkuszu, wiec nie ma chwili bez ikony, zanim dojdzie plik.
 */
+[data-ikony='linia'] [data-zakladka='today'] {
+  --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4'/%3E%3C/svg%3E");
+}
 [data-ikony='linia'] [data-zakladka='tasks'] {
   --ikona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6l1.7 1.7L8.3 4.5M3.5 13l1.7 1.7 3.1-3.2M3.5 20h4M12 6h8.5M12 13h8.5M12 20h8.5'/%3E%3C/svg%3E");
 }
@@ -1902,6 +1905,539 @@ td.duplikat-daty {
   display: none;
 }
 
+/* --- ekran Today (dzis.js) ----------------------------------------------------
+  Ta sama strona na telefonie i komputerze: na szerokim ekranie karty stoja w dwoch
+  kolumnach. Kolory tylko w parach sprawdzanych testem kontrastu, jak na karcie dnia
+  w dzienniku. Wybor zawsze ma ramke i pogrubienie, nie tylko kolor.
+*/
+.dzis {
+  max-width: 1080px;
+  font-size: 15px;
+}
+
+.dzis p,
+.dzis h2,
+.dzis ol,
+.dzis ul,
+.dzis dl,
+.dzis dd,
+.dzis blockquote,
+.dzis figure {
+  margin: 0;
+  padding: 0;
+}
+
+.dzis ol,
+.dzis ul {
+  list-style: none;
+}
+
+.dzis-kolumny,
+.dzis-kolumna {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .dzis-kolumny {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.dzis-karta {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px;
+  border: var(--obrys-karty, 1px solid var(--ramka));
+  border-radius: var(--promien-karty, 14px);
+  background: var(--karta);
+  box-shadow: var(--cien-karty, none);
+}
+
+.dzis-gora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dzis-gora h2 {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.dzis-drobne {
+  font-size: 13px;
+  color: var(--tekst-slaby);
+}
+
+/* Przyciski ekranu Today: jeden wyglad wyjsciowy, odmiany nizej. */
+.dzis button {
+  min-height: 44px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 10px);
+  background: var(--tlo);
+  color: var(--tekst);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dzis button.dzis-przycisk {
+  padding: 0 16px;
+}
+
+.dzis button.dzis-glowny {
+  width: 100%;
+  border-color: var(--akcent-ksztalt);
+  background: var(--akcent-wypelnienie);
+  color: var(--na-akcencie);
+  font-weight: bold;
+}
+
+.dzis button.dzis-cichy,
+.dzis a.dzis-cichy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--akcent);
+  font-weight: bold;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dzis button.dzis-cichy {
+  align-self: flex-start;
+}
+
+.dzis .dzis-gora .dzis-cichy {
+  align-self: center;
+}
+
+.dzis button[aria-pressed='true']:not(.dzis-odhacz) {
+  border-color: var(--akcent-ksztalt);
+  background: var(--tlo-wybrane);
+  box-shadow: inset 0 0 0 1px var(--akcent-ksztalt);
+  font-weight: bold;
+}
+
+/* Nieudany zapis. Zostaje na ekranie, dopoki wartosci nie dojda do serwera. */
+.dzis-uwaga:not(:empty) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--uwaga);
+  background: var(--uwaga-tlo);
+}
+
+/* Poziom: szesciokat, ktorego obwodka zapelnia sie w miare zdobywania XP. */
+.dzis-postep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dzis-odznaka {
+  flex: none;
+  line-height: 0;
+}
+
+.dzis-odznaka-tlo {
+  fill: var(--karta);
+  stroke: var(--tlo-toru);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.dzis-odznaka-postep {
+  fill: none;
+  stroke: var(--akcent-ksztalt);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dzis-odznaka-liczba {
+  fill: var(--tekst);
+  font: bold 17px/1 var(--czcionka-naglowkow, inherit);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.dzis-data {
+  font-family: var(--czcionka-naglowkow, inherit);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.dzis-xp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 14px;
+  color: var(--tekst-slaby);
+}
+
+.dzis-plus {
+  color: var(--ok);
+}
+
+/* Siedem dni. Linia laczy tylko dni z wpisem stojace obok siebie. */
+.dzis-szlak ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 0 -8px;
+}
+
+.dzis-szlak li {
+  position: relative;
+  min-width: 0;
+}
+
+.dzis-polaczony::before {
+  content: '';
+  position: absolute;
+  top: 46px;
+  left: calc(-50% + 20px);
+  right: calc(50% + 20px);
+  height: 3px;
+  background: var(--akcent-ksztalt);
+}
+
+.dzis-szlak li > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0 6px;
+}
+
+.dzis .dzis-szlak li > button,
+.dzis .dzis-szlak li > button[aria-pressed='true'] {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.dzis-szlak-dzien {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--tekst-slaby);
+  white-space: nowrap;
+}
+
+.dzis-szlak [aria-pressed='true'] .dzis-szlak-dzien {
+  color: var(--akcent);
+}
+
+.dzis-wezel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: 50%;
+  background: var(--karta);
+  color: var(--tekst-slaby);
+}
+
+.dzis-wezel.pelny {
+  border: 2px solid var(--akcent-ksztalt);
+  color: var(--tekst);
+}
+
+.dzis-szlak [aria-pressed='true'] .dzis-wezel:not(.dzis-pierscien) {
+  box-shadow:
+    0 0 0 2px var(--karta),
+    0 0 0 4px var(--akcent-ksztalt);
+}
+
+.dzis-przed-nami .dzis-wezel {
+  width: 14px;
+  height: 14px;
+  margin: 13px 0;
+  border-style: dotted;
+}
+
+.dzis-pierscien {
+  border: none;
+  color: var(--tekst);
+}
+
+.dzis-pierscien svg {
+  position: absolute;
+  inset: -2px;
+  transform: rotate(-90deg);
+}
+
+.dzis-luk {
+  fill: none;
+  stroke: var(--ramka-kontrolki);
+  stroke-width: 2;
+}
+
+.dzis-luk.pelny {
+  stroke: var(--akcent-ksztalt);
+  stroke-width: 4;
+}
+
+.dzis-szlak-opis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+  color: var(--tekst-slaby);
+}
+
+.dzis-szlak-opis b {
+  color: var(--tekst);
+}
+
+/* Karta dnia. */
+.dzis-licznik {
+  padding: 5px 10px;
+  border-radius: var(--promien-pigulki, 22px);
+  background: var(--tlo-kontrolki);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.dzis-pole {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dzis-pole[hidden] {
+  display: none;
+}
+
+.dzis-podpis {
+  font-size: 14px;
+  color: var(--tekst-slaby);
+}
+
+.dzis-podpis b {
+  margin-left: 4px;
+  color: var(--tekst);
+}
+
+.dzis-podpowiedzi,
+.dzis-skala {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.dzis .dzis-podpowiedzi button,
+.dzis .dzis-skala button {
+  min-width: 0;
+  padding: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dzis .dzis-skala button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+}
+
+.dzis-emoji {
+  font-size: 1.4em;
+  line-height: 1.15;
+}
+
+.dzis-skala small {
+  font-size: 12px;
+}
+
+.dzis button.dzis-inna {
+  border-color: transparent;
+  background: none;
+  color: var(--akcent);
+}
+
+.dzis-pigulki {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dzis button.dzis-pigulka {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: var(--promien-pigulki, 22px);
+}
+
+.dzis-pigulka .dzis-emoji {
+  font-size: 1.1em;
+}
+
+/* Slowo zostaje w kolorze kategorii takze po wybraniu - napis stoi na tle, z ktorym
+   byl sprawdzony, a o wyborze mowi ramka. */
+.dzis button.dzis-pigulka[class*='slowo-'] {
+  border-color: transparent;
+  background: var(--slowo-tlo);
+  color: var(--slowo-tekst);
+}
+
+.dzis button.dzis-pigulka[class*='slowo-'][aria-pressed='true'] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.dzis input,
+.dzis textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--ramka-kontrolki);
+  border-radius: var(--promien-pola, 10px);
+  background: var(--tlo);
+  color: var(--tekst);
+  font: inherit;
+}
+
+.dzis textarea {
+  display: block;
+  resize: vertical;
+}
+
+.dzis-koniec:empty {
+  display: none;
+}
+
+.dzis-zapisany {
+  color: var(--ok);
+  font-weight: bold;
+}
+
+.dzis-skrot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.dzis-skrot dt {
+  font-size: 13px;
+  color: var(--tekst-slaby);
+}
+
+.dzis details {
+  border-top: 1px solid var(--ramka);
+}
+
+.dzis summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -14px;
+  color: var(--akcent);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.dzis details[open] summary {
+  margin-bottom: 0;
+}
+
+.dzis details .dzis-pole {
+  margin-top: 12px;
+}
+
+.dzis-cytat blockquote {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* Zadania z bliskim terminem. */
+.dzis .dzis-zadania {
+  margin: -8px 0;
+}
+
+.dzis-zadania li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dzis-zadania li + li {
+  border-top: 1px solid var(--ramka);
+}
+
+.dzis-zadania li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.dzis-zadanie-nazwa {
+  overflow-wrap: anywhere;
+}
+
+.dzis .dzis-odhacz {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-left: -10px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.dzis-odhacz span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ramka-kontrolki);
+  border-radius: min(50%, var(--promien-pola, 50%));
+  color: transparent;
+  line-height: 1;
+}
+
+.zrobione .dzis-odhacz span {
+  border-color: var(--akcent-ksztalt);
+  background: var(--akcent-wypelnienie);
+  color: var(--na-akcencie);
+}
+
+.zrobione .dzis-zadanie-nazwa {
+  color: var(--tekst-slaby);
+  text-decoration: line-through;
+}
+
+.dzis-po-terminie {
+  color: var(--alarm);
+}
+
 /* --- okna i dymki (okna.js) -------------------------------------------------
   Okno zamiast confirm()/prompt() i dymek z `title` na ekranie dotykowym. Oba
   powstaja dopiero na zadanie, wiec na komputerze bez otwartego okna strona
@@ -2142,7 +2678,7 @@ td.duplikat-daty {
     bottom: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 0;
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--karta);
